@@ -4,7 +4,8 @@ up:
 	docker compose up -d --build
 
 gen:
-	@echo "[make gen] Stub: sqlc generate (M0-2) and --export-openapi -> @qafia/api-client (M0-3) are not yet present."
+	cd apps/api && sqlc generate
+	@echo "[make gen] Reminder: --export-openapi -> @qafia/api-client will be added in M0-3."
 
 check:
 	cd apps/api && golangci-lint run
