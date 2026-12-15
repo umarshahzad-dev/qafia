@@ -4,3 +4,6 @@
 
 | Date | Area | Gotcha / Root Cause | Prevention Rule |
 | --- | --- | --- | --- |
+| 2026-12-15 | pnpm v12 | `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` when native build scripts (`@biomejs/biome`) are not approved; `onlyBuiltDependencies` is ignored in pnpm 12. | Declare `allowBuilds: { "<pkg>": true }` in `pnpm-workspace.yaml`. |
+| 2026-12-15 | Docker / MinIO | Official `minio/minio` and `minio/mc` repositories were removed from Docker Hub (`pull access denied`). | Use `pgsty/minio:latest` and `pgsty/mc:latest` drop-in mirrors in `docker-compose.yml`. |
+| 2026-12-15 | Windows Go Toolchain | `go test -race ./...` requires `CGO_ENABLED=1` + `gcc` (absent by default on Windows), and `govulncheck` lives in `$(go env GOPATH)/bin`. | Add `$(go env GOPATH)/bin` to `PATH` and install MinGW `gcc` (or run `-race` in Linux Docker/CI). |

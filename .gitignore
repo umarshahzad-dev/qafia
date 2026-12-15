@@ -1,0 +1,35 @@
+# Environment files (never commit real secrets)
+.env
+.env.local
+.env.*.local
+
+# Node / pnpm / Frontend
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Go binaries & test artifacts
+apps/api/bin/
+apps/api/api
+apps/api/api.exe
+apps/api/worker
+apps/api/worker.exe
+apps/api/seed
+apps/api/seed.exe
+*.out
+*.test
+
+# Playwright / E2E
+playwright-report/
+test-results/
+
+# OS & IDE junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

@@ -4,7 +4,7 @@
 
 ## Milestone 0: Foundation, Schema & Tooling (Active)
 
-- [ ] **M0-1 — Repo Scaffold, Docker Compose, Makefile & CI:** Initialize `apps/api` (Go 1.23+, `chi`, `huma/v2`), `apps/web` (React 19, Vite, TS strict, Tailwind v4, Biome), `packages/api-client`, `.env.example`, `docker-compose.yml` (`postgres`, `redis`, `minio`, `mailpit`, `api`, `worker`, `web`), `Makefile` (`up`, `gen`, `check`, `e2e`, `promote-admin`), and GitHub Actions CI (`golangci-lint`, `govulncheck`, `go test -race`, `biome`, `pnpm audit`).
+- [x] **M0-1 — Repo Scaffold, Docker Compose, Makefile & CI:** Initialize `apps/api` (Go 1.23+, `chi`, `huma/v2`), `apps/web` (React 19, Vite, TS strict, Tailwind v4, Biome), `packages/api-client`, `.env.example`, `docker-compose.yml` (`postgres`, `redis`, `minio`, `mailpit`, `api`, `worker`, `web`), `Makefile` (`up`, `gen`, `check`, `e2e`, `promote-admin`), and GitHub Actions CI (`golangci-lint`, `govulncheck`, `go test -race`, `biome`, `pnpm audit`).
 - [ ] **M0-2 — PostgreSQL 16 Schema, Migrations & `sqlc`:** Create `golang-migrate` SQL migrations implementing `specs/data-model.md` (all tables, constraints, `pg_trgm`, GIN/partial indexes, `languages` seed), configure `sqlc`, and add `testcontainers-go` migration verification tests.
 - [ ] **M0-3 — Platform Core, Custom Error Envelope & OpenAPI Codegen:** Wire `internal/platform` (`config`, `db`, `redis`, `s3`, `mail`, `slog`, `X-Request-ID`, custom Huma error envelope, `/healthz`, `/readyz`, `/metrics`, `GET /api/v1/languages`, `--export-openapi`, `--promote-admin`), verify `make gen` generates `packages/api-client`, and boot minimal Web shell with `/terms` and `/privacy` routes.
 

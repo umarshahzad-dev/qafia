@@ -1,0 +1,10 @@
+packages:
+  - "apps/web"
+  - "packages/*"
+
+allowBuilds:
+  "@biomejs/biome": true
+  "esbuild": true
+
+minimumReleaseAgeExclude:
+  - vite@8.4.4
