@@ -93,6 +93,15 @@ func (e *ErrorResponse) WithRequestID(requestID string) *ErrorResponse {
 	return e
 }
 
+// WithHeader adds a response header (such as Set-Cookie) to the error response.
+func (e *ErrorResponse) WithHeader(key, value string) *ErrorResponse {
+	if e.headers == nil {
+		e.headers = make(http.Header)
+	}
+	e.headers.Add(key, value)
+	return e
+}
+
 // InitHumaErrors overrides Huma's default RFC 9457 error builders with Qafia's envelope.
 func InitHumaErrors() {
 	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
@@ -320,6 +329,27 @@ func Internal(err error) *ErrorResponse {
 // ServiceUnavailable creates a 503 SERVICE_UNAVAILABLE error.
 func ServiceUnavailable(message string) *ErrorResponse {
 	return NewAppError(http.StatusServiceUnavailable, CodeServiceUnavailable, message)
+}
+
+// WriteHumaErrorResponse writes a standard ErrorResponse directly from Huma middleware,
+// preserving custom error codes, headers (such as Retry-After), and requestId.
+func WriteHumaErrorResponse(ctx huma.Context, errResp *ErrorResponse) {
+	if ctx == nil || errResp == nil {
+		return
+	}
+	reqID := RequestIDFromContext(ctx.Context())
+	if reqID == "" {
+		reqID = ctx.Header(HeaderRequestID)
+	}
+	errResp = errResp.WithRequestID(reqID)
+	for k, vals := range errResp.GetHeaders() {
+		for _, v := range vals {
+			ctx.SetHeader(k, v)
+		}
+	}
+	ctx.SetHeader("Content-Type", "application/json; charset=utf-8")
+	ctx.SetStatus(errResp.GetStatus())
+	_ = json.NewEncoder(ctx.BodyWriter()).Encode(errResp)
 }
 
 // WriteJSONError writes a standard JSON error envelope for non-Huma middleware/handlers.
