@@ -11,6 +11,8 @@
 	--border-hairline: #e4ddd0;
 	--accent-primary: #8c2d38;
 	--accent-danger: #b91c1c;
+	--accent-success: #1e6b4b;
+	--accent-warning: #9a5b13;
 }
 
 :root[data-theme="dark"] {
@@ -23,6 +25,8 @@
 	--border-hairline: #2e2a26;
 	--accent-primary: #d49a5a;
 	--accent-danger: #ef4444;
+	--accent-success: #52b788;
+	--accent-warning: #e5a93b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +40,8 @@
 		--border-hairline: #2e2a26;
 		--accent-primary: #d49a5a;
 		--accent-danger: #ef4444;
+		--accent-success: #52b788;
+		--accent-warning: #e5a93b;
 	}
 }
 
@@ -48,6 +54,8 @@
 	--color-hairline: var(--border-hairline);
 	--color-accent: var(--accent-primary);
 	--color-danger: var(--accent-danger);
+	--color-success: var(--accent-success);
+	--color-warning: var(--accent-warning);
 	--font-display: "Playfair Display", "Georgia", serif;
 	--font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
 	--font-serif-poem: "Newsreader", "Georgia", serif;

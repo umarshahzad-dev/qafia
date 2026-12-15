@@ -57,7 +57,11 @@ function renderAppAt(
 		},
 	});
 	return render(
-		<AppProviders queryClient={queryClient} apiClient={apiClient}>
+		<AppProviders
+			queryClient={queryClient}
+			apiClient={apiClient}
+			skipInitialRefresh
+		>
 			<MemoryRouter initialEntries={[initialPath]}>
 				<AppRoutes />
 			</MemoryRouter>

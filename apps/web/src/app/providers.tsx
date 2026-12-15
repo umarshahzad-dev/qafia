@@ -1,4 +1,8 @@
-import { type ApiClient, createApiClient } from "@qafia/api-client";
+import {
+	type ApiClient,
+	type Session,
+	createApiClient,
+} from "@qafia/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	type ReactNode,
@@ -9,6 +13,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { AuthProvider } from "./auth";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -135,12 +140,16 @@ export interface AppProvidersProps {
 	children: ReactNode;
 	queryClient?: QueryClient;
 	apiClient?: ApiClient;
+	initialSession?: Session | null;
+	skipInitialRefresh?: boolean;
 }
 
 export function AppProviders({
 	children,
 	queryClient,
 	apiClient,
+	initialSession,
+	skipInitialRefresh = false,
 }: AppProvidersProps) {
 	const [defaultQueryClient] = useState(createDefaultQueryClient);
 	const resolvedQueryClient = queryClient ?? defaultQueryClient;
@@ -150,6 +159,7 @@ export function AppProviders({
 			apiClient ??
 			createApiClient(
 				import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1",
+				{ credentials: "include" },
 			),
 		[apiClient],
 	);
@@ -158,7 +168,12 @@ export function AppProviders({
 		<ThemeProvider>
 			<QueryClientProvider client={resolvedQueryClient}>
 				<ApiClientContext.Provider value={resolvedApiClient}>
-					{children}
+					<AuthProvider
+						initialSession={initialSession}
+						skipInitialRefresh={skipInitialRefresh}
+					>
+						{children}
+					</AuthProvider>
 				</ApiClientContext.Provider>
 			</QueryClientProvider>
 		</ThemeProvider>

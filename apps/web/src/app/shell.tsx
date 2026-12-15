@@ -1,5 +1,8 @@
+import { extractApiErrorMessage } from "@qafia/api-client";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
-import { type ThemePreference, useTheme } from "./providers";
+import { useAuth } from "./auth";
+import { type ThemePreference, useApiClient, useTheme } from "./providers";
 
 const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
 	{ value: "light", label: "Light" },
@@ -31,28 +34,189 @@ function mobileNavLinkClass({ isActive }: { isActive: boolean }): string {
 	].join(" ");
 }
 
+type ResendState = "idle" | "sending" | "sent" | "alreadyVerified" | "error";
+
+function UnverifiedEmailBanner() {
+	const apiClient = useApiClient();
+	const { status, user, refreshUser } = useAuth();
+	const [resendState, setResendState] = useState<ResendState>("idle");
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+	const userId = user?.id;
+	useEffect(() => {
+		if (userId === undefined) {
+			setResendState("idle");
+			setErrorMessage(null);
+			return;
+		}
+		setResendState("idle");
+		setErrorMessage(null);
+	}, [userId]);
+
+	if (status !== "authenticated" || !user || user.emailVerified) {
+		return null;
+	}
+
+	async function handleResend() {
+		setResendState("sending");
+		setErrorMessage(null);
+		try {
+			const result = await apiClient.POST("/api/v1/auth/resend-verification");
+			if (result.error !== undefined) {
+				setResendState("error");
+				setErrorMessage(
+					extractApiErrorMessage(
+						result.error,
+						"Unable to resend verification email. Please try again.",
+					),
+				);
+				return;
+			}
+			if (result.data?.data?.alreadyVerified) {
+				setResendState("alreadyVerified");
+				await refreshUser();
+				return;
+			}
+			if (result.data?.data?.sent) {
+				setResendState("sent");
+				return;
+			}
+			setResendState("error");
+			setErrorMessage("Unable to resend verification email. Please try again.");
+		} catch (err) {
+			setResendState("error");
+			setErrorMessage(
+				extractApiErrorMessage(
+					err,
+					"Unable to resend verification email. Please try again.",
+				),
+			);
+		}
+	}
+
+	return (
+		<aside
+			aria-label="Email verification required"
+			className="border-b border-warning/30 bg-surface px-4 py-2.5 text-ink"
+		>
+			<div className="mx-auto flex w-full max-w-[1260px] flex-wrap items-center justify-between gap-3">
+				<div className="flex min-w-0 items-start gap-2.5">
+					<svg
+						aria-hidden="true"
+						viewBox="0 0 20 20"
+						fill="currentColor"
+						className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+					>
+						<path
+							fillRule="evenodd"
+							d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z"
+							clipRule="evenodd"
+						/>
+					</svg>
+					<div className="min-w-0 text-xs leading-relaxed">
+						<span className="font-semibold text-warning">
+							Verify your email:
+						</span>{" "}
+						<span className="text-muted">
+							Confirm <span className="font-medium text-ink">{user.email}</span>{" "}
+							to publish poems and interact.
+						</span>
+						{resendState === "sent" && (
+							<output className="mt-1 block font-medium text-success">
+								Verification email sent. Check your inbox.
+							</output>
+						)}
+						{resendState === "alreadyVerified" && (
+							<output className="mt-1 block font-medium text-success">
+								Your email is already verified.
+							</output>
+						)}
+						{resendState === "error" && errorMessage && (
+							<p role="alert" className="mt-1 font-medium text-danger">
+								{errorMessage}
+							</p>
+						)}
+					</div>
+				</div>
+
+				<button
+					type="button"
+					onClick={() => void handleResend()}
+					disabled={resendState === "sending"}
+					className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-warning/40 bg-subtle px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-warning disabled:opacity-60"
+				>
+					{resendState === "sending"
+						? "Sending..."
+						: "Resend verification email"}
+				</button>
+			</div>
+		</aside>
+	);
+}
+
 export function AppShell() {
 	const { theme, setTheme } = useTheme();
+	const { status, user, logout } = useAuth();
 	const nextTheme = NEXT_THEME[theme];
 
 	return (
 		<div className="min-h-screen bg-canvas text-ink">
-			<header className="sticky top-0 z-20 flex items-center justify-between border-b border-hairline bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">
-				<Link
-					to="/"
-					className="inline-flex min-h-11 items-center font-display text-xl font-semibold tracking-tight text-ink"
-				>
-					Qafia
-				</Link>
-				<button
-					type="button"
-					onClick={() => setTheme(nextTheme)}
-					aria-label={`Switch theme (current: ${theme})`}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-subtle px-3 text-xs font-medium capitalize text-ink transition-colors hover:border-accent"
-				>
-					{theme}
-				</button>
-			</header>
+			<div className="sticky top-0 z-20">
+				<header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">
+					<Link
+						to="/"
+						className="inline-flex min-h-11 items-center font-display text-xl font-semibold tracking-tight text-ink"
+					>
+						Qafia
+					</Link>
+					<div className="flex items-center gap-2">
+						{status === "loading" ? (
+							<div
+								aria-label="Checking session"
+								aria-busy="true"
+								className="h-11 w-24 animate-pulse rounded-lg bg-subtle"
+							/>
+						) : status === "authenticated" && user ? (
+							<>
+								<span className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-xs font-medium text-ink">
+									@{user.username}
+								</span>
+								<button
+									type="button"
+									onClick={() => void logout()}
+									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
+								>
+									Sign out
+								</button>
+							</>
+						) : (
+							<>
+								<Link
+									to="/login"
+									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
+								>
+									Sign in
+								</Link>
+								<Link
+									to="/register"
+									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-accent px-3 text-xs font-medium text-surface transition-opacity hover:opacity-90"
+								>
+									Join
+								</Link>
+							</>
+						)}
+						<button
+							type="button"
+							onClick={() => setTheme(nextTheme)}
+							aria-label={`Switch theme (current: ${theme})`}
+							className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-subtle px-3 text-xs font-medium capitalize text-ink transition-colors hover:border-accent"
+						>
+							{theme}
+						</button>
+					</div>
+				</header>
+				<UnverifiedEmailBanner />
+			</div>
 
 			<div className="mx-auto flex w-full max-w-[1260px] justify-center gap-8 px-4 pb-24 pt-6 lg:px-8 lg:pb-12 lg:pt-10">
 				<aside className="hidden lg:block lg:w-[220px] lg:shrink-0">
@@ -76,7 +240,44 @@ export function AppShell() {
 							<NavLink to="/" end className={navLinkClass}>
 								Home
 							</NavLink>
+							{status === "unauthenticated" && (
+								<>
+									<NavLink to="/login" className={navLinkClass}>
+										Sign in
+									</NavLink>
+									<NavLink to="/register" className={navLinkClass}>
+										Join
+									</NavLink>
+								</>
+							)}
 						</nav>
+
+						{status === "loading" ? (
+							<div
+								aria-label="Checking session"
+								aria-busy="true"
+								className="h-20 animate-pulse rounded-xl border border-hairline bg-subtle"
+							/>
+						) : status === "authenticated" && user ? (
+							<div className="rounded-xl border border-hairline bg-surface p-3.5">
+								<p className="truncate text-sm font-semibold text-ink">
+									{user.displayName}
+								</p>
+								<p className="truncate text-xs text-muted">@{user.username}</p>
+								{!user.emailVerified && (
+									<p className="mt-2 inline-flex items-center gap-1 rounded-full border border-warning/30 bg-subtle px-2 py-0.5 text-xs font-medium text-warning">
+										Unverified email
+									</p>
+								)}
+								<button
+									type="button"
+									onClick={() => void logout()}
+									className="mt-3 inline-flex w-full items-center justify-center rounded-lg border border-hairline bg-subtle px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-accent"
+								>
+									Sign out
+								</button>
+							</div>
+						) : null}
 					</div>
 				</aside>
 

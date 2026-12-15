@@ -17,6 +17,14 @@
 | `--border-hairline` | `#E4DDD0` | `#2E2A26` | Card dividers, structural rules |
 | `--accent-primary` | `#8C2D38` | `#D49A5A` | Primary CTA, active tab, links (Burgundy Ink / Warm Amber) |
 | `--accent-danger` | `#B91C1C` | `#EF4444` | Destructive actions, validation errors |
+| `--accent-success` | `#1E6B4B` | `#52B788` | Verified states, confirmations, positive feedback |
+| `--accent-warning` | `#9A5B13` | `#E5A93B` | Unverified-email banner, stale AI badge, non-destructive cautions |
+
+### Brand Identity
+
+- **Wordmark & Tagline:** Wordmark `Qafia` set in `Playfair Display` (`font-display`), paired with the tagline *"Multilingual poetry sanctuary"*.
+- **Ink & Parchment Discipline:** Generous reading whitespace, crisp `1px` hairline dividers (`--border-hairline`), quiet parchment (`#FAF7F0` / `#FFFFFF`) or charcoal (`#121110` / `#1B1917`) surfaces, restrained burgundy/amber accents, and zero neon glow or purple SaaS gradients.
+- **Strict Semantic Tokens:** All components in `apps/web` must use semantic theme tokens from `apps/web/src/index.css` (`@theme inline`)—never raw hex literals or default Tailwind palette classes.
 
 ## 2. Per-Script Typography & RTL/Bidi Rules
 
