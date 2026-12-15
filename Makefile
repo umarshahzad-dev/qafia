@@ -5,7 +5,8 @@ up:
 
 gen:
 	cd apps/api && sqlc generate
-	@echo "[make gen] Reminder: --export-openapi -> @qafia/api-client will be added in M0-3."
+	cd apps/api && go run ./cmd/api --export-openapi openapi.yaml
+	pnpm --filter @qafia/api-client generate
 
 check:
 	cd apps/api && golangci-lint run
