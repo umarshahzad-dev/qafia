@@ -11,10 +11,20 @@ import (
 )
 
 type Querier interface {
+	CountActiveLanguagesByCodes(ctx context.Context, codes []string) (int64, error)
+	CreateDefaultNotificationPreferences(ctx context.Context, userID uuid.UUID) error
+	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
+	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
+	GetRefreshTokenFamilyByHash(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByEmailForPromotion(ctx context.Context, email string) (GetUserByEmailForPromotionRow, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
+	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error
 	PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (PromoteUserToAdminRow, error)
+	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 }
 
 var _ Querier = (*Queries)(nil)

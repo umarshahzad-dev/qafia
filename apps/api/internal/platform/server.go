@@ -38,12 +38,14 @@ func (r RedisPinger) Ping(ctx context.Context) error {
 
 // Dependencies bundles runtime dependencies required to build the HTTP router.
 type Dependencies struct {
-	Config  Config
-	Logger  *slog.Logger
-	DB      Pinger
-	Redis   Pinger
-	Queries db.Querier
-	Metrics *Metrics
+	Config      Config
+	Logger      *slog.Logger
+	DB          Pinger
+	Redis       Pinger
+	Queries     db.Querier
+	Metrics     *Metrics
+	RateLimiter *RateLimiter
+	RegisterV1  func(v1 *huma.Group)
 }
 
 // LanguageDTO represents an active supported language in API responses.
@@ -120,7 +122,10 @@ func buildRouterAndAPI(deps Dependencies) (huma.API, http.Handler) {
 		}
 	})
 
-	registerLanguageOperations(v1, deps.Queries)
+	registerLanguageOperations(v1, deps.Queries, deps.RateLimiter)
+	if deps.RegisterV1 != nil {
+		deps.RegisterV1(v1)
+	}
 
 	return api, router
 }
@@ -140,9 +145,20 @@ func apiV1BodyLimit(maxBytes int64) func(http.Handler) http.Handler {
 }
 
 // ExportOpenAPIYAML generates the OpenAPI 3.1 YAML specification offline without live DB/Redis.
-func ExportOpenAPIYAML() ([]byte, error) {
+func ExportOpenAPIYAML(registerV1 ...func(v1 *huma.Group)) ([]byte, error) {
+	var reg func(v1 *huma.Group)
+	if len(registerV1) > 0 && registerV1[0] != nil {
+		reg = func(v1 *huma.Group) {
+			for _, fn := range registerV1 {
+				if fn != nil {
+					fn(v1)
+				}
+			}
+		}
+	}
 	api, _ := buildRouterAndAPI(Dependencies{
-		Config: Config{AppEnv: "development"},
+		Config:     Config{AppEnv: "development"},
+		RegisterV1: reg,
 	})
 	raw, err := api.OpenAPI().YAML()
 	if err != nil {
@@ -200,7 +216,16 @@ func handleReadyz(dbPinger, redisPinger Pinger, logger *slog.Logger) http.Handle
 	}
 }
 
-func registerLanguageOperations(v1 *huma.Group, queries db.Querier) {
+func registerLanguageOperations(v1 *huma.Group, queries db.Querier, limiter *RateLimiter) {
+	var middlewares huma.Middlewares
+	if limiter != nil {
+		middlewares = huma.Middlewares{
+			limiter.HumaMiddleware(RateLimitRead, func(ctx huma.Context) string {
+				return ClientIPFromAddr(ctx.RemoteAddr())
+			}),
+		}
+	}
+
 	huma.Register(v1, huma.Operation{
 		OperationID: "list-languages",
 		Method:      http.MethodGet,
@@ -208,6 +233,7 @@ func registerLanguageOperations(v1 *huma.Group, queries db.Querier) {
 		Summary:     "List active supported languages",
 		Description: "Returns active languages ordered by sort_order.",
 		Tags:        []string{"Languages"},
+		Middlewares: middlewares,
 	}, func(ctx context.Context, _ *struct{}) (*ListLanguagesOutput, error) {
 		if queries == nil {
 			return nil, ServiceUnavailable("Database unavailable.")

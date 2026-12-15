@@ -11,7 +11,7 @@
 
 ## Milestone 1: Core MVP Platform (Active)
 
-- [ ] **M1-1a — Auth Core API & Rate Limiter:** Redis sliding-window rate limiter; Argon2id + 15m JWT + `OptionalAuth`/`Auth`/`VerifiedAuth`/`Cookie+CSRF` middleware; `POST /auth/register`, `/auth/login`, `/auth/refresh` (rotation + family reuse detection), `/auth/logout`, `GET /auth/me`; reuse/IDOR/rate-limit integration tests.
+- [x] **M1-1a — Auth Core API & Rate Limiter:** Redis sliding-window rate limiter; Argon2id + 15m JWT + `OptionalAuth`/`Auth`/`VerifiedAuth`/`Cookie+CSRF` middleware; `POST /auth/register`, `/auth/login`, `/auth/refresh` (rotation + family reuse detection), `/auth/logout`, `GET /auth/me`; reuse/IDOR/rate-limit integration tests.
 - [ ] **M1-1b — Auth Verification, Recovery, Google OAuth & Hybrid Delete API:** `asynq` email jobs (Mailpit/Resend); `POST /auth/verify-email`, `/auth/resend-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`, `/auth/google` (dual-verified E1 linking + `422 ONBOARDING_REQUIRED`); step-up Hybrid `DELETE /users/me` + async S3 key cleanup.
 - [ ] **M1-1c — Web Auth Provider & Auth Screens:** `AuthProvider` (in-memory JWT + silent `/auth/refresh` with `X-Requested-With`), unverified-email sticky banner, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, Google sign-in + onboarding form.
 - [ ] **M1-2a — Profiles, Language Preferences & Presigned Media API:** `GET /users/{username}`, `PATCH /users/me`, `PATCH /users/me/username`, `PUT /users/me/languages`, `POST /media/presign`, `POST /media/{mediaId}/confirm` (512B magic-byte check), daily `asynq` orphan media cleanup job.

@@ -16,8 +16,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	apidb "github.com/umarshahzad-dev/qafia/apps/api/db"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
@@ -88,13 +90,21 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		return fmt.Errorf("init s3 client: %w", err)
 	}
 
+	queries := db.New(pool)
+	rateLimiter := platform.NewRateLimiter(redisClient, logger)
+	authSvc := auth.NewService(pool, queries, cfg.JWTAccessSecret, nil, logger)
+
 	router := platform.NewRouter(platform.Dependencies{
-		Config:  cfg,
-		Logger:  logger,
-		DB:      pool,
-		Redis:   platform.RedisPinger{Client: redisClient},
-		Queries: db.New(pool),
-		Metrics: platform.NewMetrics(),
+		Config:      cfg,
+		Logger:      logger,
+		DB:          pool,
+		Redis:       platform.RedisPinger{Client: redisClient},
+		Queries:     queries,
+		Metrics:     platform.NewMetrics(),
+		RateLimiter: rateLimiter,
+		RegisterV1: func(v1 *huma.Group) {
+			auth.RegisterRoutes(v1, authSvc, rateLimiter, cfg)
+		},
 	})
 
 	srv := &http.Server{
@@ -137,7 +147,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 }
 
 func exportOpenAPI(outPath string) error {
-	yamlBytes, err := platform.ExportOpenAPIYAML()
+	yamlBytes, err := platform.ExportOpenAPIYAML(func(v1 *huma.Group) {
+		auth.RegisterRoutes(v1, nil, nil, platform.Config{})
+	})
 	if err != nil {
 		return fmt.Errorf("generate openapi yaml: %w", err)
 	}

@@ -80,12 +80,312 @@ components:
       required:
         - data
       type: object
+    LoginRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/LoginRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        email:
+          description: Account email address
+          type: string
+        password:
+          description: Account password
+          type: string
+      required:
+        - email
+        - password
+      type: object
+    MeOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/MeOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PrivateUserDTO"
+      required:
+        - data
+      type: object
+    PrivateUserDTO:
+      additionalProperties: false
+      properties:
+        bio:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+        followersCount:
+          format: int32
+          type: integer
+        followingCount:
+          format: int32
+          type: integer
+        id:
+          type: string
+        influences:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        interfaceLanguage:
+          type: string
+        location:
+          type: string
+        poemsCount:
+          format: int32
+          type: integer
+        primaryLanguage:
+          type: string
+        role:
+          type: string
+        selectedLanguages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        theme:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - email
+        - emailVerified
+        - role
+        - bio
+        - location
+        - influences
+        - theme
+        - interfaceLanguage
+        - primaryLanguage
+        - selectedLanguages
+        - followersCount
+        - followingCount
+        - poemsCount
+        - createdAt
+      type: object
+    RegisterRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RegisterRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        ageConfirmed:
+          description: User confirms minimum age requirement
+          type: boolean
+        displayName:
+          description: Public display name (1-60 chars)
+          type: string
+        email:
+          description: User email address
+          type: string
+        password:
+          description: Account passphrase (8-128 bytes)
+          type: string
+        primaryLanguage:
+          description: Primary writing/reading language code
+          type: string
+        selectedLanguages:
+          description: 1-5 active language codes
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        termsAccepted:
+          description: User accepts Terms of Service
+          type: boolean
+        username:
+          description: Unique lowercase handle (3-30 chars)
+          type: string
+      required:
+        - email
+        - username
+        - displayName
+        - password
+        - primaryLanguage
+        - selectedLanguages
+        - ageConfirmed
+        - termsAccepted
+      type: object
+    SessionDTO:
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          format: int64
+          type: integer
+        user:
+          $ref: "#/components/schemas/PrivateUserDTO"
+      required:
+        - accessToken
+        - expiresIn
+        - user
+      type: object
+    SessionOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SessionOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/SessionDTO"
+      required:
+        - data
+      type: object
 info:
   description: Multilingual poetry social platform API
   title: Qafia API
   version: 1.0.0
 openapi: 3.1.0
 paths:
+  /api/v1/auth/login:
+    post:
+      operationId: auth-login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionOutputBody"
+          description: OK
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Log in with email and password
+      tags:
+        - Auth
+  /api/v1/auth/logout:
+    post:
+      operationId: auth-logout
+      responses:
+        "204":
+          description: No Content
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Revoke current refresh token family and clear cookie
+      tags:
+        - Auth
+  /api/v1/auth/me:
+    get:
+      operationId: auth-me
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get authenticated user profile and preferences
+      tags:
+        - Auth
+  /api/v1/auth/refresh:
+    post:
+      operationId: auth-refresh
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionOutputBody"
+          description: OK
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Rotate refresh cookie and issue a new access JWT
+      tags:
+        - Auth
+  /api/v1/auth/register:
+    post:
+      operationId: auth-register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionOutputBody"
+          description: Created
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Register a new email/password account
+      tags:
+        - Auth
   /api/v1/languages:
     get:
       description: Returns active languages ordered by sort_order.
