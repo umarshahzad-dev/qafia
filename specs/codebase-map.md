@@ -7,6 +7,6 @@
 | Specifications | `specs/` | `vision.md`, `architecture.md`, `data-model.md`, `api-contract.md`, `ui-ux.md`, `roadmap.md`, `lessons.md` | Authoritative zero-TBD project specs and delivery roadmap |
 | Agent Rules | `./` | `AGENTS.md` | Standing engineering guardrails and verification commands |
 | Infra & CI | `./` | `docker-compose.yml`, `Makefile`, `.env.example`, `.github/workflows/ci.yml` | Local multi-service Docker stack, task runner, env contract, and GitHub Actions CI |
-| Go API & Worker | `apps/api/` | `go.mod`, `cmd/api/main.go`, `cmd/worker/main.go`, `cmd/seed/main.go`, `Dockerfile`, `.golangci.yml` | Modular monolith HTTP API (`chi`+`huma`), background worker, and seed CLI |
+| Go API & Worker | `apps/api/` | `go.mod`, `sqlc.yaml`, `cmd/api/main.go`, `cmd/worker/main.go`, `cmd/seed/main.go`, `db/migrations/`, `db/queries/`, `internal/db/`, `Dockerfile`, `.golangci.yml` | Modular monolith HTTP API (`chi`+`huma`), background worker, SQL migrations, `sqlc` queries, and seed CLI |
 | Web SPA | `apps/web/` | `package.json`, `vite.config.ts`, `biome.json`, `src/main.tsx`, `src/App.tsx`, `Dockerfile` | React 19 + Vite + TypeScript + Tailwind CSS v4 frontend application |
 | API Client | `packages/api-client/` | `package.json`, `src/index.ts` | Shared TypeScript OpenAPI client package (`@qafia/api-client`) |
