@@ -221,14 +221,19 @@ func ParseAccessToken(secret, tokenStr string, now time.Time) (ParsedAccessToken
 	}, nil
 }
 
-// GenerateRefreshToken produces a 32-byte cryptographically random base64url token and its SHA-256 hex digest.
-func GenerateRefreshToken() (rawToken string, tokenHash string, err error) {
+// GenerateOpaqueToken produces a 32-byte cryptographically random base64url token and its SHA-256 hex digest.
+func GenerateOpaqueToken() (rawToken string, tokenHash string, err error) {
 	buf := make([]byte, refreshBytes)
 	if _, err := rand.Read(buf); err != nil {
-		return "", "", fmt.Errorf("generate refresh token: %w", err)
+		return "", "", fmt.Errorf("generate opaque token: %w", err)
 	}
 	rawToken = base64.RawURLEncoding.EncodeToString(buf)
 	return rawToken, HashToken(rawToken), nil
+}
+
+// GenerateRefreshToken produces a 32-byte cryptographically random base64url token and its SHA-256 hex digest.
+func GenerateRefreshToken() (rawToken string, tokenHash string, err error) {
+	return GenerateOpaqueToken()
 }
 
 // HashToken returns the lowercase SHA-256 hex digest of an opaque token.

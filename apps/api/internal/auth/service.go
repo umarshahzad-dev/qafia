@@ -24,14 +24,15 @@ import (
 
 const (
 	accessTokenExpiresInSeconds = 900
+	emailVerifyTokenTTL         = 24 * time.Hour
+	passwordResetTokenTTL       = 30 * time.Minute
+	googleDeleteMaxTokenAge     = 10 * time.Minute
+	googleDeleteMaxClockSkew    = 1 * time.Minute
+	authPurposeEmailVerify      = "email_verify"
+	authPurposePasswordReset    = "password_reset"
 )
 
 var usernameRegex = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
-
-// VerificationEnqueuer enqueues email verification messages after registration (wired in M1-1b).
-type VerificationEnqueuer interface {
-	EnqueueVerificationEmail(ctx context.Context, userID uuid.UUID, email string) error
-}
 
 // RequestMetadata holds transport context for session auditing.
 type RequestMetadata struct {
@@ -57,6 +58,44 @@ type LoginInput struct {
 	Password string
 }
 
+// GoogleAuthInput captures Google OAuth sign-in and first-time onboarding parameters.
+type GoogleAuthInput struct {
+	IDToken           string
+	Username          string
+	DisplayName       string
+	PrimaryLanguage   string
+	SelectedLanguages []string
+	AgeConfirmed      bool
+	TermsAccepted     bool
+}
+
+// DeleteMeInput captures step-up credentials for self-service account deletion.
+type DeleteMeInput struct {
+	Password      string
+	GoogleIDToken string
+}
+
+// VerifyEmailDTO represents the response payload for POST /auth/verify-email.
+type VerifyEmailDTO struct {
+	Verified bool `json:"verified"`
+}
+
+// ResendVerificationDTO represents the response payload for POST /auth/resend-verification.
+type ResendVerificationDTO struct {
+	Sent            bool `json:"sent"`
+	AlreadyVerified bool `json:"alreadyVerified"`
+}
+
+// MessageDTO represents a generic message response payload.
+type MessageDTO struct {
+	Message string `json:"message"`
+}
+
+// ResetPasswordDTO represents the response payload for POST /auth/reset-password.
+type ResetPasswordDTO struct {
+	Reset bool `json:"reset"`
+}
+
 // PrivateUserDTO represents the authenticated user's private profile returned by /auth/* endpoints.
 type PrivateUserDTO struct {
 	ID                uuid.UUID `json:"id"`
@@ -78,7 +117,7 @@ type PrivateUserDTO struct {
 	CreatedAt         time.Time `json:"createdAt"`
 }
 
-// SessionDTO represents the JSON response payload for register, login, and refresh.
+// SessionDTO represents the JSON response payload for register, login, refresh, and change-password.
 type SessionDTO struct {
 	AccessToken string         `json:"accessToken"`
 	ExpiresIn   int            `json:"expiresIn"`
@@ -91,18 +130,26 @@ type Result struct {
 	RefreshToken string
 }
 
-// Service implements core authentication, session rotation, and token verification.
+// Service implements core authentication, session rotation, OAuth, recovery, and account deletion.
 type Service struct {
-	pool      *pgxpool.Pool
-	queries   db.Querier
-	jwtSecret string
-	enqueuer  VerificationEnqueuer
-	logger    *slog.Logger
-	now       func() time.Time
+	pool           *pgxpool.Pool
+	queries        db.Querier
+	jwtSecret      string
+	enqueuer       platform.TaskEnqueuer
+	googleVerifier GoogleTokenVerifier
+	googleClientID string
+	logger         *slog.Logger
+	now            func() time.Time
 }
 
 // NewService constructs an auth Service.
-func NewService(pool *pgxpool.Pool, queries db.Querier, jwtSecret string, enqueuer VerificationEnqueuer, logger *slog.Logger) *Service {
+func NewService(
+	pool *pgxpool.Pool,
+	queries db.Querier,
+	jwtSecret string,
+	enqueuer platform.TaskEnqueuer,
+	logger *slog.Logger,
+) *Service {
 	if logger == nil {
 		logger = platform.NewLogger(nil)
 	}
@@ -121,6 +168,12 @@ func (s *Service) WithClock(now func() time.Time) {
 	if now != nil {
 		s.now = now
 	}
+}
+
+// WithGoogleOAuth configures Google ID token verification for OAuth login and step-up deletion.
+func (s *Service) WithGoogleOAuth(verifier GoogleTokenVerifier, clientID string) {
+	s.googleVerifier = verifier
+	s.googleClientID = strings.TrimSpace(clientID)
 }
 
 // ValidateRegisterInput normalizes and validates registration fields, returning a 422 error map on failure.
@@ -147,32 +200,7 @@ func ValidateRegisterInput(in RegisterInput) (RegisterInput, map[string][]string
 		fields["password"] = append(fields["password"], "Must be between 8 and 128 bytes.")
 	}
 
-	selected := make([]string, 0, len(in.SelectedLanguages))
-	seenLangs := make(map[string]struct{}, len(in.SelectedLanguages))
-	selectedValid := len(in.SelectedLanguages) >= 1 && len(in.SelectedLanguages) <= 5
-	for _, rawCode := range in.SelectedLanguages {
-		code := strings.ToLower(strings.TrimSpace(rawCode))
-		if code == "" {
-			selectedValid = false
-			continue
-		}
-		if _, dup := seenLangs[code]; dup {
-			selectedValid = false
-			continue
-		}
-		seenLangs[code] = struct{}{}
-		selected = append(selected, code)
-	}
-	if !selectedValid {
-		fields["selectedLanguages"] = append(fields["selectedLanguages"], "Must contain 1 to 5 unique language codes.")
-	}
-
-	primary := strings.ToLower(strings.TrimSpace(in.PrimaryLanguage))
-	if primary == "" {
-		fields["primaryLanguage"] = append(fields["primaryLanguage"], "Primary language is required.")
-	} else if _, ok := seenLangs[primary]; !ok {
-		fields["primaryLanguage"] = append(fields["primaryLanguage"], "Primary language must be included in selectedLanguages.")
-	}
+	primary, selected := validateLanguageSelection(in.PrimaryLanguage, in.SelectedLanguages, fields)
 
 	if !in.AgeConfirmed {
 		fields["ageConfirmed"] = append(fields["ageConfirmed"], "You must confirm that you meet the minimum age requirement.")
@@ -195,6 +223,37 @@ func ValidateRegisterInput(in RegisterInput) (RegisterInput, map[string][]string
 		AgeConfirmed:      in.AgeConfirmed,
 		TermsAccepted:     in.TermsAccepted,
 	}, nil
+}
+
+func validateLanguageSelection(primaryLanguage string, selectedLanguages []string, fields map[string][]string) (string, []string) {
+	selected := make([]string, 0, len(selectedLanguages))
+	seenLangs := make(map[string]struct{}, len(selectedLanguages))
+	selectedValid := len(selectedLanguages) >= 1 && len(selectedLanguages) <= 5
+	for _, rawCode := range selectedLanguages {
+		code := strings.ToLower(strings.TrimSpace(rawCode))
+		if code == "" {
+			selectedValid = false
+			continue
+		}
+		if _, dup := seenLangs[code]; dup {
+			selectedValid = false
+			continue
+		}
+		seenLangs[code] = struct{}{}
+		selected = append(selected, code)
+	}
+	if !selectedValid {
+		fields["selectedLanguages"] = append(fields["selectedLanguages"], "Must contain 1 to 5 unique language codes.")
+	}
+
+	primary := strings.ToLower(strings.TrimSpace(primaryLanguage))
+	if primary == "" {
+		fields["primaryLanguage"] = append(fields["primaryLanguage"], "Primary language is required.")
+	} else if _, ok := seenLangs[primary]; !ok {
+		fields["primaryLanguage"] = append(fields["primaryLanguage"], "Primary language must be included in selectedLanguages.")
+	}
+
+	return primary, selected
 }
 
 // Register validates input, creates the user + notification_preferences + initial refresh token, and issues a session.
@@ -236,6 +295,14 @@ func (s *Service) Register(ctx context.Context, raw RegisterInput, meta RequestM
 	}
 
 	rawRefresh, refreshHash, err := GenerateRefreshToken()
+	if err != nil {
+		return Result{}, platform.Internal(err)
+	}
+	verifyTokenID, err := uuid.NewV7()
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("generate verify token id: %w", err))
+	}
+	rawVerifyToken, verifyHash, err := GenerateOpaqueToken()
 	if err != nil {
 		return Result{}, platform.Internal(err)
 	}
@@ -281,6 +348,16 @@ func (s *Service) Register(ctx context.Context, raw RegisterInput, meta RequestM
 		return Result{}, platform.Internal(fmt.Errorf("create refresh token: %w", err))
 	}
 
+	if _, err := qtx.CreateAuthToken(ctx, db.CreateAuthTokenParams{
+		ID:        verifyTokenID,
+		UserID:    user.ID,
+		Purpose:   authPurposeEmailVerify,
+		TokenHash: verifyHash,
+		ExpiresAt: now.Add(emailVerifyTokenTTL),
+	}); err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("create email verification token: %w", err))
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return Result{}, platform.Internal(fmt.Errorf("commit register tx: %w", err))
 	}
@@ -291,7 +368,7 @@ func (s *Service) Register(ctx context.Context, raw RegisterInput, meta RequestM
 	}
 
 	if s.enqueuer != nil {
-		if enqErr := s.enqueuer.EnqueueVerificationEmail(ctx, user.ID, user.Email); enqErr != nil {
+		if enqErr := s.enqueuer.EnqueueVerificationEmail(ctx, user.ID, user.Email, rawVerifyToken); enqErr != nil {
 			s.logger.Warn("verification_email_enqueue_failed",
 				"user_id", user.ID.String(),
 				"request_id", platform.RequestIDFromContext(ctx),
@@ -341,6 +418,10 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta RequestMetadata
 		return Result{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
 	}
 
+	return s.issueSessionForUser(ctx, user, meta, s.now())
+}
+
+func (s *Service) issueSessionForUser(ctx context.Context, user db.User, meta RequestMetadata, now time.Time) (Result, *platform.ErrorResponse) {
 	familyID, err := uuid.NewV7()
 	if err != nil {
 		return Result{}, platform.Internal(fmt.Errorf("generate family id: %w", err))
@@ -354,7 +435,6 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta RequestMetadata
 		return Result{}, platform.Internal(err)
 	}
 
-	now := s.now()
 	if _, err := s.queries.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
 		ID:        tokenID,
 		UserID:    user.ID,
@@ -556,6 +636,685 @@ func (s *Service) Me(ctx context.Context, userID uuid.UUID) (PrivateUserDTO, *pl
 		return PrivateUserDTO{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
 	}
 	return toPrivateUserDTO(user), nil
+}
+
+// VerifyEmail atomically consumes a 24h email verification token and marks the user email_verified=true.
+func (s *Service) VerifyEmail(ctx context.Context, rawToken string) (VerifyEmailDTO, *platform.ErrorResponse) {
+	trimmed := strings.TrimSpace(rawToken)
+	if trimmed == "" {
+		return VerifyEmailDTO{}, platform.BadRequest("Verification token is invalid or has expired.")
+	}
+	if s.pool == nil {
+		return VerifyEmailDTO{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	now := s.now()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return VerifyEmailDTO{}, platform.Internal(fmt.Errorf("begin verify email tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	tok, err := qtx.GetAuthTokenByHashForUpdate(ctx, HashToken(trimmed))
+	if errors.Is(err, pgx.ErrNoRows) || tok.Purpose != authPurposeEmailVerify || tok.ConsumedAt != nil || !tok.ExpiresAt.After(now) {
+		return VerifyEmailDTO{}, platform.BadRequest("Verification token is invalid or has expired.")
+	}
+	if err != nil {
+		return VerifyEmailDTO{}, platform.Internal(fmt.Errorf("lock verification token: %w", err))
+	}
+
+	if err := qtx.ConsumeActiveAuthTokensByUserPurpose(ctx, db.ConsumeActiveAuthTokensByUserPurposeParams{
+		UserID:     tok.UserID,
+		Purpose:    authPurposeEmailVerify,
+		ConsumedAt: &now,
+	}); err != nil {
+		return VerifyEmailDTO{}, platform.Internal(fmt.Errorf("consume verification tokens: %w", err))
+	}
+
+	if err := qtx.MarkUserEmailVerified(ctx, tok.UserID); err != nil {
+		return VerifyEmailDTO{}, platform.Internal(fmt.Errorf("mark user email verified: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return VerifyEmailDTO{}, platform.Internal(fmt.Errorf("commit verify email tx: %w", err))
+	}
+
+	return VerifyEmailDTO{Verified: true}, nil
+}
+
+// ResendVerification invalidates prior active verification tokens, issues a fresh 24h token, and enqueues delivery.
+func (s *Service) ResendVerification(ctx context.Context, userID uuid.UUID) (ResendVerificationDTO, *platform.ErrorResponse) {
+	if s.pool == nil || s.queries == nil {
+		return ResendVerificationDTO{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	user, err := s.queries.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ResendVerificationDTO{}, platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+	}
+	if err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("lookup user for resend verification: %w", err))
+	}
+	if user.Status == "suspended" {
+		return ResendVerificationDTO{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+	}
+	if user.EmailVerified {
+		return ResendVerificationDTO{Sent: false, AlreadyVerified: true}, nil
+	}
+	if s.enqueuer == nil {
+		return ResendVerificationDTO{}, platform.ServiceUnavailable("Email delivery service unavailable.")
+	}
+
+	tokenID, err := uuid.NewV7()
+	if err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("generate verification token id: %w", err))
+	}
+	rawToken, tokenHash, err := GenerateOpaqueToken()
+	if err != nil {
+		return ResendVerificationDTO{}, platform.Internal(err)
+	}
+
+	now := s.now()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("begin resend verification tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	if err := qtx.ConsumeActiveAuthTokensByUserPurpose(ctx, db.ConsumeActiveAuthTokensByUserPurposeParams{
+		UserID:     user.ID,
+		Purpose:    authPurposeEmailVerify,
+		ConsumedAt: &now,
+	}); err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("invalidate prior verification tokens: %w", err))
+	}
+
+	if _, err := qtx.CreateAuthToken(ctx, db.CreateAuthTokenParams{
+		ID:        tokenID,
+		UserID:    user.ID,
+		Purpose:   authPurposeEmailVerify,
+		TokenHash: tokenHash,
+		ExpiresAt: now.Add(emailVerifyTokenTTL),
+	}); err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("create verification token: %w", err))
+	}
+
+	if enqErr := s.enqueuer.EnqueueVerificationEmail(ctx, user.ID, user.Email, rawToken); enqErr != nil {
+		s.logger.Warn("resend_verification_enqueue_failed",
+			"user_id", user.ID.String(),
+			"request_id", platform.RequestIDFromContext(ctx),
+			"error", enqErr,
+		)
+		return ResendVerificationDTO{}, platform.ServiceUnavailable("Email delivery service unavailable.")
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("commit resend verification tx: %w", err))
+	}
+
+	return ResendVerificationDTO{Sent: true, AlreadyVerified: false}, nil
+}
+
+// ForgotPassword issues a 30-minute password reset email for active accounts without leaking account existence.
+func (s *Service) ForgotPassword(ctx context.Context, rawEmail string) (MessageDTO, *platform.ErrorResponse) {
+	const genericMsg = "If an account exists for that email, a password reset link has been sent."
+
+	email := strings.ToLower(strings.TrimSpace(rawEmail))
+	if !isValidEmail(email) {
+		return MessageDTO{}, platform.ValidationError("One or more fields are invalid.", map[string][]string{
+			"email": {"Must be a valid email address (max 254 characters)."},
+		})
+	}
+	if s.pool == nil || s.queries == nil {
+		return MessageDTO{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	user, err := s.queries.GetUserByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MessageDTO{Message: genericMsg}, nil
+	}
+	if err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("lookup user for forgot password: %w", err))
+	}
+	if user.Status != "active" {
+		return MessageDTO{Message: genericMsg}, nil
+	}
+
+	tokenID, err := uuid.NewV7()
+	if err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("generate reset token id: %w", err))
+	}
+	rawToken, tokenHash, err := GenerateOpaqueToken()
+	if err != nil {
+		return MessageDTO{}, platform.Internal(err)
+	}
+
+	now := s.now()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("begin forgot password tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	if err := qtx.ConsumeActiveAuthTokensByUserPurpose(ctx, db.ConsumeActiveAuthTokensByUserPurposeParams{
+		UserID:     user.ID,
+		Purpose:    authPurposePasswordReset,
+		ConsumedAt: &now,
+	}); err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("invalidate prior reset tokens: %w", err))
+	}
+
+	if _, err := qtx.CreateAuthToken(ctx, db.CreateAuthTokenParams{
+		ID:        tokenID,
+		UserID:    user.ID,
+		Purpose:   authPurposePasswordReset,
+		TokenHash: tokenHash,
+		ExpiresAt: now.Add(passwordResetTokenTTL),
+	}); err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("create password reset token: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return MessageDTO{}, platform.Internal(fmt.Errorf("commit forgot password tx: %w", err))
+	}
+
+	if s.enqueuer != nil {
+		if enqErr := s.enqueuer.EnqueuePasswordResetEmail(ctx, user.ID, user.Email, rawToken); enqErr != nil {
+			s.logger.Warn("password_reset_enqueue_failed",
+				"user_id", user.ID.String(),
+				"request_id", platform.RequestIDFromContext(ctx),
+				"error", enqErr,
+			)
+		}
+	}
+
+	return MessageDTO{Message: genericMsg}, nil
+}
+
+// ResetPassword consumes a 30m reset token, sets a new Argon2id password, bumps token_version, and revokes all sessions.
+func (s *Service) ResetPassword(ctx context.Context, rawToken, newPassword string) (ResetPasswordDTO, *platform.ErrorResponse) {
+	trimmedToken := strings.TrimSpace(rawToken)
+	if trimmedToken == "" {
+		return ResetPasswordDTO{}, platform.BadRequest("Password reset token is invalid or has expired.")
+	}
+	if len(newPassword) < 8 || len(newPassword) > 128 {
+		return ResetPasswordDTO{}, platform.ValidationError("One or more fields are invalid.", map[string][]string{
+			"newPassword": {"Must be between 8 and 128 bytes."},
+		})
+	}
+	if s.pool == nil {
+		return ResetPasswordDTO{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	passwordHash, err := HashPassword(newPassword)
+	if err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("hash reset password: %w", err))
+	}
+
+	now := s.now()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("begin reset password tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	tok, err := qtx.GetAuthTokenByHashForUpdate(ctx, HashToken(trimmedToken))
+	if errors.Is(err, pgx.ErrNoRows) || tok.Purpose != authPurposePasswordReset || tok.ConsumedAt != nil || !tok.ExpiresAt.After(now) {
+		return ResetPasswordDTO{}, platform.BadRequest("Password reset token is invalid or has expired.")
+	}
+	if err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("lock reset token: %w", err))
+	}
+
+	user, err := qtx.GetUserByID(ctx, tok.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ResetPasswordDTO{}, platform.BadRequest("Password reset token is invalid or has expired.")
+	}
+	if err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("lookup reset password user: %w", err))
+	}
+	if user.Status == "suspended" {
+		return ResetPasswordDTO{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+	}
+
+	if err := qtx.ConsumeActiveAuthTokensByUserPurpose(ctx, db.ConsumeActiveAuthTokensByUserPurposeParams{
+		UserID:     user.ID,
+		Purpose:    authPurposePasswordReset,
+		ConsumedAt: &now,
+	}); err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("consume reset tokens: %w", err))
+	}
+
+	if _, err := qtx.UpdateUserPasswordAndBumpTokenVersion(ctx, db.UpdateUserPasswordAndBumpTokenVersionParams{
+		ID:           user.ID,
+		PasswordHash: pgtype.Text{String: passwordHash, Valid: true},
+	}); err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("update password: %w", err))
+	}
+
+	if err := qtx.RevokeAllUserRefreshTokens(ctx, db.RevokeAllUserRefreshTokensParams{
+		UserID:    user.ID,
+		RevokedAt: &now,
+	}); err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("revoke all refresh tokens: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return ResetPasswordDTO{}, platform.Internal(fmt.Errorf("commit reset password tx: %w", err))
+	}
+
+	return ResetPasswordDTO{Reset: true}, nil
+}
+
+// ChangePassword verifies currentPassword, updates Argon2id hash, bumps token_version,
+// revokes other refresh families (preserving caller's valid refresh family if present), and returns a fresh SessionDTO.
+func (s *Service) ChangePassword(
+	ctx context.Context,
+	userID uuid.UUID,
+	currentPassword, newPassword, rawRefreshCookie string,
+) (SessionDTO, *platform.ErrorResponse) {
+	if len(newPassword) < 8 || len(newPassword) > 128 {
+		return SessionDTO{}, platform.ValidationError("One or more fields are invalid.", map[string][]string{
+			"newPassword": {"Must be between 8 and 128 bytes."},
+		})
+	}
+	if s.pool == nil || s.queries == nil {
+		return SessionDTO{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	user, err := s.queries.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SessionDTO{}, platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+	}
+	if err != nil {
+		return SessionDTO{}, platform.Internal(fmt.Errorf("lookup user for change password: %w", err))
+	}
+	if user.Status == "suspended" {
+		return SessionDTO{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+	}
+
+	if currentPassword == "" || !user.PasswordHash.Valid || user.PasswordHash.String == "" {
+		VerifyDummyPassword(currentPassword)
+		return SessionDTO{}, platform.Unauthorized(platform.CodeInvalidCredentials, "Current password is incorrect.")
+	}
+
+	ok, verifyErr := VerifyPassword(currentPassword, user.PasswordHash.String)
+	if verifyErr != nil || !ok {
+		return SessionDTO{}, platform.Unauthorized(platform.CodeInvalidCredentials, "Current password is incorrect.")
+	}
+
+	newHash, err := HashPassword(newPassword)
+	if err != nil {
+		return SessionDTO{}, platform.Internal(fmt.Errorf("hash new password: %w", err))
+	}
+
+	now := s.now()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return SessionDTO{}, platform.Internal(fmt.Errorf("begin change password tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	updatedUser, err := qtx.UpdateUserPasswordAndBumpTokenVersion(ctx, db.UpdateUserPasswordAndBumpTokenVersionParams{
+		ID:           user.ID,
+		PasswordHash: pgtype.Text{String: newHash, Valid: true},
+	})
+	if err != nil {
+		return SessionDTO{}, platform.Internal(fmt.Errorf("update user password: %w", err))
+	}
+
+	var keepFamilyID *uuid.UUID
+	if strings.TrimSpace(rawRefreshCookie) != "" {
+		rt, rtErr := qtx.GetRefreshTokenByHash(ctx, HashToken(rawRefreshCookie))
+		if rtErr == nil && rt.UserID == user.ID && rt.RevokedAt == nil && rt.UsedAt == nil && rt.ExpiresAt.After(now) {
+			keepFamilyID = &rt.FamilyID
+		} else if rtErr != nil && !errors.Is(rtErr, pgx.ErrNoRows) {
+			return SessionDTO{}, platform.Internal(fmt.Errorf("lookup caller refresh token: %w", rtErr))
+		}
+	}
+
+	if keepFamilyID != nil {
+		if err := qtx.RevokeOtherUserRefreshTokens(ctx, db.RevokeOtherUserRefreshTokensParams{
+			UserID:    user.ID,
+			FamilyID:  *keepFamilyID,
+			RevokedAt: &now,
+		}); err != nil {
+			return SessionDTO{}, platform.Internal(fmt.Errorf("revoke other refresh tokens: %w", err))
+		}
+	} else {
+		if err := qtx.RevokeAllUserRefreshTokens(ctx, db.RevokeAllUserRefreshTokensParams{
+			UserID:    user.ID,
+			RevokedAt: &now,
+		}); err != nil {
+			return SessionDTO{}, platform.Internal(fmt.Errorf("revoke all refresh tokens: %w", err))
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return SessionDTO{}, platform.Internal(fmt.Errorf("commit change password tx: %w", err))
+	}
+
+	accessToken, err := SignAccessToken(s.jwtSecret, updatedUser.ID, updatedUser.Role, updatedUser.TokenVersion, now)
+	if err != nil {
+		return SessionDTO{}, platform.Internal(err)
+	}
+
+	return SessionDTO{
+		AccessToken: accessToken,
+		ExpiresIn:   accessTokenExpiresInSeconds,
+		User:        toPrivateUserDTO(updatedUser),
+	}, nil
+}
+
+// GoogleAuth verifies a Google OIDC ID token and resolves sign-in, dual-verified E1 linking, or 1-step onboarding signup.
+func (s *Service) GoogleAuth(ctx context.Context, in GoogleAuthInput, meta RequestMetadata) (Result, *platform.ErrorResponse) {
+	if s.googleClientID == "" || s.googleVerifier == nil {
+		return Result{}, platform.ServiceUnavailable("Google Sign-In is not configured.")
+	}
+	if s.pool == nil || s.queries == nil {
+		return Result{}, platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	claims, err := s.googleVerifier.VerifyIDToken(ctx, in.IDToken, s.googleClientID)
+	if err != nil || strings.TrimSpace(claims.Subject) == "" || !isValidEmail(strings.ToLower(strings.TrimSpace(claims.Email))) {
+		return Result{}, platform.Unauthorized(platform.CodeUnauthenticated, "Invalid or expired Google ID token.")
+	}
+	email := strings.ToLower(strings.TrimSpace(claims.Email))
+	subParam := pgtype.Text{String: claims.Subject, Valid: true}
+	now := s.now()
+
+	// 1. Existing user linked via google_sub.
+	user, err := s.queries.GetUserByGoogleSub(ctx, subParam)
+	if err == nil {
+		if user.Status == "suspended" {
+			return Result{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+		}
+		return s.issueSessionForUser(ctx, user, meta, now)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Result{}, platform.Internal(fmt.Errorf("lookup user by google_sub: %w", err))
+	}
+
+	// 2. Existing user matching lower(email): dual-verified E1 auto-linking rule.
+	user, err = s.queries.GetUserByEmail(ctx, email)
+	if err == nil {
+		if !claims.EmailVerified || !user.EmailVerified {
+			return Result{}, platform.Conflict(platform.CodeEmailExistsUnverified, "An account with this email already exists. Verify your email and sign in with your password to link Google.")
+		}
+		if user.Status == "suspended" {
+			return Result{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+		}
+		linked, linkErr := s.queries.LinkUserGoogleSub(ctx, db.LinkUserGoogleSubParams{
+			ID:        user.ID,
+			GoogleSub: subParam,
+		})
+		if linkErr != nil {
+			return Result{}, platform.Internal(fmt.Errorf("link google_sub: %w", linkErr))
+		}
+		return s.issueSessionForUser(ctx, linked, meta, now)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Result{}, platform.Internal(fmt.Errorf("lookup user by email for google auth: %w", err))
+	}
+
+	// 3. First-time Google signup.
+	if !claims.EmailVerified {
+		return Result{}, platform.Forbidden(platform.CodeEmailNotVerified, "Google account email must be verified.")
+	}
+
+	if strings.TrimSpace(in.Username) == "" ||
+		!in.AgeConfirmed ||
+		!in.TermsAccepted ||
+		strings.TrimSpace(in.PrimaryLanguage) == "" ||
+		len(in.SelectedLanguages) == 0 {
+		return Result{}, platform.OnboardingRequired("Complete onboarding details to finish creating your account.")
+	}
+
+	fields := make(map[string][]string)
+	username := strings.ToLower(strings.TrimSpace(in.Username))
+	if !usernameRegex.MatchString(username) {
+		fields["username"] = append(fields["username"], "Must be 3-30 lowercase alphanumeric characters or underscores.")
+	}
+	primary, selected := validateLanguageSelection(in.PrimaryLanguage, in.SelectedLanguages, fields)
+	if len(fields) > 0 {
+		return Result{}, platform.ValidationError("One or more fields are invalid.", fields)
+	}
+
+	activeCount, err := s.queries.CountActiveLanguagesByCodes(ctx, selected)
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("count active languages for google signup: %w", err))
+	}
+	if int(activeCount) != len(selected) {
+		return Result{}, platform.ValidationError("One or more fields are invalid.", map[string][]string{
+			"selectedLanguages": {"Contains an unsupported or inactive language code."},
+		})
+	}
+
+	displayName := clampDisplayName(in.DisplayName, "")
+	if displayName == "" {
+		displayName = clampDisplayName(claims.Name, username)
+	}
+
+	userID, err := uuid.NewV7()
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("generate google user id: %w", err))
+	}
+	familyID, err := uuid.NewV7()
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("generate family id: %w", err))
+	}
+	tokenID, err := uuid.NewV7()
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("generate refresh token id: %w", err))
+	}
+	rawRefresh, refreshHash, err := GenerateRefreshToken()
+	if err != nil {
+		return Result{}, platform.Internal(err)
+	}
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("begin google signup tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	created, err := qtx.CreateGoogleUser(ctx, db.CreateGoogleUserParams{
+		ID:                userID,
+		Email:             email,
+		Username:          username,
+		DisplayName:       displayName,
+		GoogleSub:         subParam,
+		AgeConfirmedAt:    now,
+		TermsAcceptedAt:   now,
+		PrimaryLanguage:   primary,
+		SelectedLanguages: selected,
+	})
+	if err != nil {
+		return Result{}, mapCreateUserError(err)
+	}
+
+	if err := qtx.CreateDefaultNotificationPreferences(ctx, created.ID); err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("create notification preferences: %w", err))
+	}
+
+	if _, err := qtx.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
+		ID:        tokenID,
+		UserID:    created.ID,
+		FamilyID:  familyID,
+		TokenHash: refreshHash,
+		ExpiresAt: now.Add(RefreshTokenTTL),
+		UserAgent: sanitizeUserAgent(meta.UserAgent),
+		IpAddress: parseClientIPAddr(meta.ClientIP),
+	}); err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("create refresh token: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Result{}, platform.Internal(fmt.Errorf("commit google signup tx: %w", err))
+	}
+
+	accessToken, err := SignAccessToken(s.jwtSecret, created.ID, created.Role, created.TokenVersion, now)
+	if err != nil {
+		return Result{}, platform.Internal(err)
+	}
+
+	return Result{
+		Session: SessionDTO{
+			AccessToken: accessToken,
+			ExpiresIn:   accessTokenExpiresInSeconds,
+			User:        toPrivateUserDTO(created),
+		},
+		RefreshToken: rawRefresh,
+	}, nil
+}
+
+// DeleteMe performs step-up verified hybrid account deletion, atomically reconciling social counters
+// and comment threads, deleting owned rows, and enqueuing S3 media cleanup post-commit.
+func (s *Service) DeleteMe(ctx context.Context, userID uuid.UUID, in DeleteMeInput) *platform.ErrorResponse {
+	if s.pool == nil || s.queries == nil {
+		return platform.ServiceUnavailable("Database unavailable.")
+	}
+
+	user, err := s.queries.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+	}
+	if err != nil {
+		return platform.Internal(fmt.Errorf("lookup user for delete: %w", err))
+	}
+	if user.Status == "suspended" {
+		return platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
+	}
+
+	now := s.now()
+	if errResp := s.verifyStepUpForDelete(ctx, user, in, now); errResp != nil {
+		return errResp
+	}
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return platform.Internal(fmt.Errorf("begin delete account tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	storageKeys, err := qtx.ListUserMediaStorageKeys(ctx, user.ID)
+	if err != nil {
+		return platform.Internal(fmt.Errorf("list user media storage keys: %w", err))
+	}
+
+	if err := qtx.DecrementFollowersCountForDeletedUser(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement followers count: %w", err))
+	}
+	if err := qtx.DecrementFollowingCountForDeletedUser(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement following count: %w", err))
+	}
+	if err := qtx.DecrementPoemLikesCountForDeletedUser(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement poem likes count: %w", err))
+	}
+	if err := qtx.DecrementPoemRepostsCountForDeletedUser(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement poem reposts count: %w", err))
+	}
+	if err := qtx.DecrementCommentLikesCountForDeletedUser(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement comment likes count: %w", err))
+	}
+
+	nullAuthorID := uuid.NullUUID{UUID: user.ID, Valid: true}
+	if err := qtx.DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx, nullAuthorID); err != nil {
+		return platform.Internal(fmt.Errorf("delete user replies on other poems: %w", err))
+	}
+	if err := qtx.AnonymizeUserParentCommentsOnOtherPoems(ctx, nullAuthorID); err != nil {
+		return platform.Internal(fmt.Errorf("anonymize parent comments on other poems: %w", err))
+	}
+	if err := qtx.DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx, nullAuthorID); err != nil {
+		return platform.Internal(fmt.Errorf("delete leaf comments on other poems: %w", err))
+	}
+
+	if err := qtx.DeleteUserByID(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("delete user row: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return platform.Internal(fmt.Errorf("commit delete account tx: %w", err))
+	}
+
+	if len(storageKeys) > 0 && s.enqueuer != nil {
+		if enqErr := s.enqueuer.EnqueueMediaDeleteKeys(ctx, storageKeys); enqErr != nil {
+			s.logger.Warn("delete_me_media_cleanup_enqueue_failed",
+				"user_id", user.ID.String(),
+				"key_count", len(storageKeys),
+				"request_id", platform.RequestIDFromContext(ctx),
+				"error", enqErr,
+			)
+		}
+	}
+
+	return nil
+}
+
+func (s *Service) verifyStepUpForDelete(ctx context.Context, user db.User, in DeleteMeInput, now time.Time) *platform.ErrorResponse {
+	if in.Password != "" {
+		if user.PasswordHash.Valid && user.PasswordHash.String != "" {
+			ok, err := VerifyPassword(in.Password, user.PasswordHash.String)
+			if err == nil && ok {
+				return nil
+			}
+			return platform.Unauthorized(platform.CodeInvalidCredentials, "Invalid credentials for account deletion.")
+		}
+		VerifyDummyPassword(in.Password)
+		return platform.Unauthorized(platform.CodeInvalidCredentials, "Invalid credentials for account deletion.")
+	}
+
+	if strings.TrimSpace(in.GoogleIDToken) != "" && user.GoogleSub.Valid && user.GoogleSub.String != "" {
+		if s.googleClientID == "" || s.googleVerifier == nil {
+			return platform.ServiceUnavailable("Google Sign-In is not configured.")
+		}
+		claims, err := s.googleVerifier.VerifyIDToken(ctx, in.GoogleIDToken, s.googleClientID)
+		if err != nil || claims.Subject != user.GoogleSub.String || claims.IssuedAt.IsZero() {
+			return platform.Unauthorized(platform.CodeInvalidCredentials, "Invalid credentials for account deletion.")
+		}
+		if claims.IssuedAt.Before(now.Add(-googleDeleteMaxTokenAge)) || claims.IssuedAt.After(now.Add(googleDeleteMaxClockSkew)) {
+			return platform.Unauthorized(platform.CodeInvalidCredentials, "Google authentication is too old; please re-authenticate and try again.")
+		}
+		return nil
+	}
+
+	return platform.Unauthorized(platform.CodeInvalidCredentials, "Step-up verification is required to delete your account.")
+}
+
+func clampDisplayName(raw, fallback string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fallback
+	}
+	runes := []rune(trimmed)
+	if len(runes) > 60 {
+		trimmed = strings.TrimSpace(string(runes[:60]))
+	}
+	if trimmed == "" {
+		return fallback
+	}
+	return trimmed
 }
 
 func mapCreateUserError(err error) *platform.ErrorResponse {

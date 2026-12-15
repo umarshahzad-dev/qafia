@@ -58,3 +58,184 @@ WHERE family_id = $1 AND revoked_at IS NULL;
 SELECT family_id
 FROM refresh_tokens
 WHERE token_hash = $1;
+
+-- name: GetRefreshTokenByHash :one
+SELECT *
+FROM refresh_tokens
+WHERE token_hash = $1;
+
+-- name: CreateAuthToken :one
+INSERT INTO auth_tokens (
+    id, user_id, purpose, token_hash, expires_at
+) VALUES (
+    $1, $2, $3, $4, $5
+)
+RETURNING *;
+
+-- name: ConsumeActiveAuthTokensByUserPurpose :exec
+UPDATE auth_tokens
+SET consumed_at = $3
+WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL;
+
+-- name: GetAuthTokenByHashForUpdate :one
+SELECT *
+FROM auth_tokens
+WHERE token_hash = $1
+FOR UPDATE;
+
+-- name: MarkUserEmailVerified :exec
+UPDATE users
+SET email_verified = TRUE, updated_at = NOW()
+WHERE id = $1 AND email_verified = FALSE;
+
+-- name: UpdateUserPasswordAndBumpTokenVersion :one
+UPDATE users
+SET password_hash = $2, token_version = token_version + 1, updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: RevokeAllUserRefreshTokens :exec
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE user_id = $1 AND revoked_at IS NULL;
+
+-- name: RevokeOtherUserRefreshTokens :exec
+UPDATE refresh_tokens
+SET revoked_at = $3
+WHERE user_id = $1 AND revoked_at IS NULL AND family_id <> $2;
+
+-- name: GetUserByGoogleSub :one
+SELECT *
+FROM users
+WHERE google_sub = $1;
+
+-- name: LinkUserGoogleSub :one
+UPDATE users
+SET google_sub = $2, updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: CreateGoogleUser :one
+INSERT INTO users (
+    id, email, username, display_name, password_hash, google_sub,
+    role, status, email_verified, age_confirmed_at, terms_accepted_at,
+    interface_language, primary_language, selected_languages, token_version
+) VALUES (
+    $1, $2, $3, $4, NULL, $5,
+    'user', 'active', TRUE, $6, $7,
+    'en', $8, $9, 1
+)
+RETURNING *;
+
+-- name: ListUserMediaStorageKeys :many
+SELECT storage_key
+FROM media_assets
+WHERE owner_id = $1;
+
+-- name: DecrementFollowersCountForDeletedUser :exec
+UPDATE users u
+SET followers_count = GREATEST(0, u.followers_count - 1)
+FROM follows f
+WHERE f.follower_id = $1
+  AND u.id = f.following_id;
+
+-- name: DecrementFollowingCountForDeletedUser :exec
+UPDATE users u
+SET following_count = GREATEST(0, u.following_count - 1)
+FROM follows f
+WHERE f.following_id = $1
+  AND u.id = f.follower_id;
+
+-- name: DecrementPoemLikesCountForDeletedUser :exec
+UPDATE poems p
+SET likes_count = GREATEST(0, p.likes_count - 1)
+FROM poem_likes pl
+WHERE pl.user_id = $1
+  AND p.id = pl.poem_id
+  AND p.author_id <> $1;
+
+-- name: DecrementPoemRepostsCountForDeletedUser :exec
+UPDATE poems p
+SET reposts_count = GREATEST(0, p.reposts_count - 1)
+FROM reposts r
+WHERE r.user_id = $1
+  AND p.id = r.poem_id
+  AND p.author_id <> $1;
+
+-- name: DecrementCommentLikesCountForDeletedUser :exec
+UPDATE comments c
+SET likes_count = GREATEST(0, c.likes_count - 1)
+FROM comment_likes cl, poems p
+WHERE cl.user_id = $1
+  AND c.id = cl.comment_id
+  AND p.id = c.poem_id
+  AND p.author_id <> $1;
+
+-- name: DeleteUserRepliesOnOtherPoemsAndUpdateCounts :exec
+WITH deleted_replies AS (
+    DELETE FROM comments c
+    USING poems p
+    WHERE c.poem_id = p.id
+      AND c.author_id = $1
+      AND c.parent_id IS NOT NULL
+      AND p.author_id <> $1
+    RETURNING c.parent_id, c.poem_id
+),
+parent_counts AS (
+    SELECT parent_id, COUNT(*)::integer AS cnt
+    FROM deleted_replies
+    GROUP BY parent_id
+),
+update_parents AS (
+    UPDATE comments parent
+    SET replies_count = GREATEST(0, parent.replies_count - pc.cnt)
+    FROM parent_counts pc
+    WHERE parent.id = pc.parent_id
+),
+poem_counts AS (
+    SELECT poem_id, COUNT(*)::integer AS cnt
+    FROM deleted_replies
+    GROUP BY poem_id
+)
+UPDATE poems p
+SET comments_count = GREATEST(0, p.comments_count - pc.cnt)
+FROM poem_counts pc
+WHERE p.id = pc.poem_id;
+
+-- name: AnonymizeUserParentCommentsOnOtherPoems :exec
+UPDATE comments c
+SET author_id = NULL,
+    is_deleted_author = TRUE,
+    content = '[deleted]',
+    updated_at = NOW()
+FROM poems p
+WHERE c.poem_id = p.id
+  AND c.author_id = $1
+  AND c.parent_id IS NULL
+  AND c.replies_count > 0
+  AND p.author_id <> $1;
+
+-- name: DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts :exec
+WITH deleted_comments AS (
+    DELETE FROM comments c
+    USING poems p
+    WHERE c.poem_id = p.id
+      AND c.author_id = $1
+      AND c.parent_id IS NULL
+      AND c.replies_count = 0
+      AND p.author_id <> $1
+    RETURNING c.poem_id
+),
+poem_counts AS (
+    SELECT poem_id, COUNT(*)::integer AS cnt
+    FROM deleted_comments
+    GROUP BY poem_id
+)
+UPDATE poems p
+SET comments_count = GREATEST(0, p.comments_count - pc.cnt)
+FROM poem_counts pc
+WHERE p.id = pc.poem_id;
+
+-- name: DeleteUserByID :exec
+DELETE FROM users
+WHERE id = $1;

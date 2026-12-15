@@ -66,6 +66,110 @@ type MeOutput struct {
 	}
 }
 
+// VerifyEmailRequestBody defines the JSON payload for POST /api/v1/auth/verify-email.
+type VerifyEmailRequestBody struct {
+	Token string `json:"token" doc:"24-hour email verification token"`
+}
+
+// VerifyEmailHTTPInput binds POST /api/v1/auth/verify-email.
+type VerifyEmailHTTPInput struct {
+	Body VerifyEmailRequestBody
+}
+
+// VerifyEmailOutput wraps VerifyEmailDTO.
+type VerifyEmailOutput struct {
+	Body struct {
+		Data VerifyEmailDTO `json:"data"`
+	}
+}
+
+// ResendVerificationOutput wraps ResendVerificationDTO.
+type ResendVerificationOutput struct {
+	Body struct {
+		Data ResendVerificationDTO `json:"data"`
+	}
+}
+
+// ForgotPasswordRequestBody defines the JSON payload for POST /api/v1/auth/forgot-password.
+type ForgotPasswordRequestBody struct {
+	Email string `json:"email" doc:"Account email address"`
+}
+
+// ForgotPasswordHTTPInput binds POST /api/v1/auth/forgot-password.
+type ForgotPasswordHTTPInput struct {
+	Body ForgotPasswordRequestBody
+}
+
+// ForgotPasswordOutput wraps MessageDTO.
+type ForgotPasswordOutput struct {
+	Body struct {
+		Data MessageDTO `json:"data"`
+	}
+}
+
+// ResetPasswordRequestBody defines the JSON payload for POST /api/v1/auth/reset-password.
+type ResetPasswordRequestBody struct {
+	Token       string `json:"token" doc:"30-minute password reset token"`
+	NewPassword string `json:"newPassword" doc:"New passphrase (8-128 bytes)"`
+}
+
+// ResetPasswordHTTPInput binds POST /api/v1/auth/reset-password.
+type ResetPasswordHTTPInput struct {
+	Body ResetPasswordRequestBody
+}
+
+// ResetPasswordOutput wraps ResetPasswordDTO.
+type ResetPasswordOutput struct {
+	Body struct {
+		Data ResetPasswordDTO `json:"data"`
+	}
+}
+
+// ChangePasswordRequestBody defines the JSON payload for POST /api/v1/auth/change-password.
+type ChangePasswordRequestBody struct {
+	CurrentPassword string `json:"currentPassword" doc:"Current account password"`
+	NewPassword     string `json:"newPassword" doc:"New passphrase (8-128 bytes)"`
+}
+
+// ChangePasswordHTTPInput binds POST /api/v1/auth/change-password.
+type ChangePasswordHTTPInput struct {
+	Body ChangePasswordRequestBody
+}
+
+// ChangePasswordOutput wraps SessionDTO without overwriting the refresh cookie.
+type ChangePasswordOutput struct {
+	Body struct {
+		Data SessionDTO `json:"data"`
+	}
+}
+
+// GoogleAuthRequestBody defines the JSON payload for POST /api/v1/auth/google.
+type GoogleAuthRequestBody struct {
+	IDToken           string   `json:"idToken" doc:"Google OIDC ID token"`
+	Username          string   `json:"username,omitempty" doc:"Unique lowercase handle (3-30 chars, required for first-time signup)"`
+	DisplayName       string   `json:"displayName,omitempty" doc:"Optional public display name (1-60 chars)"`
+	PrimaryLanguage   string   `json:"primaryLanguage,omitempty" doc:"Primary writing/reading language code"`
+	SelectedLanguages []string `json:"selectedLanguages,omitempty" doc:"1-5 active language codes"`
+	AgeConfirmed      bool     `json:"ageConfirmed,omitempty" doc:"User confirms minimum age requirement"`
+	TermsAccepted     bool     `json:"termsAccepted,omitempty" doc:"User accepts Terms of Service"`
+}
+
+// GoogleAuthHTTPInput binds POST /api/v1/auth/google.
+type GoogleAuthHTTPInput struct {
+	Body GoogleAuthRequestBody
+}
+
+// DeleteMeRequestBody defines the JSON step-up payload for DELETE /api/v1/users/me.
+type DeleteMeRequestBody struct {
+	Password      string `json:"password,omitempty" doc:"Current account password (for password accounts)"`
+	GoogleIDToken string `json:"googleIdToken,omitempty" doc:"Fresh Google ID token (for Google-linked accounts)"`
+}
+
+// DeleteMeHTTPInput binds DELETE /api/v1/users/me.
+type DeleteMeHTTPInput struct {
+	Body DeleteMeRequestBody
+}
+
 // RegisterRoutes mounts /api/v1/auth endpoints onto v1.
 func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter, cfg platform.Config) {
 	authGroup := huma.NewGroup(v1, "/auth")
@@ -122,6 +226,24 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 	if readUserRateLimit != nil {
 		meMiddlewares = append(meMiddlewares, readUserRateLimit)
 	}
+
+	verifyEmailMiddlewares := huma.Middlewares{}
+	forgotPasswordMiddlewares := huma.Middlewares{}
+	resetPasswordMiddlewares := huma.Middlewares{}
+	googleMiddlewares := huma.Middlewares{attachMeta}
+	resendVerifyMiddlewares := huma.Middlewares{RequireAuth(svc)}
+	changePasswordMiddlewares := huma.Middlewares{RequireAuth(svc)}
+	deleteMeMiddlewares := huma.Middlewares{RequireAuth(svc)}
+	if authIPRateLimit != nil {
+		verifyEmailMiddlewares = append(verifyEmailMiddlewares, authIPRateLimit)
+		forgotPasswordMiddlewares = append(forgotPasswordMiddlewares, authIPRateLimit)
+		resetPasswordMiddlewares = append(resetPasswordMiddlewares, authIPRateLimit)
+		googleMiddlewares = huma.Middlewares{authIPRateLimit, attachMeta}
+		resendVerifyMiddlewares = append(resendVerifyMiddlewares, authIPRateLimit)
+		changePasswordMiddlewares = append(changePasswordMiddlewares, authIPRateLimit)
+		deleteMeMiddlewares = append(deleteMeMiddlewares, authIPRateLimit)
+	}
+	changePasswordMiddlewares = append(changePasswordMiddlewares, extractRefreshCookie)
 
 	huma.Register(authGroup, huma.Operation{
 		OperationID:   "auth-register",
@@ -232,6 +354,162 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 		out := &MeOutput{}
 		out.Body.Data = dto
 		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-verify-email",
+		Method:      http.MethodPost,
+		Path:        "/verify-email",
+		Summary:     "Verify email address using a 24-hour single-use token",
+		Middlewares: verifyEmailMiddlewares,
+	}, func(ctx context.Context, input *VerifyEmailHTTPInput) (*VerifyEmailOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		dto, errResp := svc.VerifyEmail(ctx, input.Body.Token)
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &VerifyEmailOutput{}
+		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-resend-verification",
+		Method:      http.MethodPost,
+		Path:        "/resend-verification",
+		Summary:     "Re-issue a 24-hour email verification link",
+		Middlewares: resendVerifyMiddlewares,
+	}, func(ctx context.Context, _ *struct{}) (*ResendVerificationOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		principal, ok := PrincipalFromContext(ctx)
+		if !ok {
+			return nil, platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+		}
+		dto, errResp := svc.ResendVerification(ctx, principal.UserID)
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &ResendVerificationOutput{}
+		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-forgot-password",
+		Method:      http.MethodPost,
+		Path:        "/forgot-password",
+		Summary:     "Request a 30-minute password reset link",
+		Middlewares: forgotPasswordMiddlewares,
+	}, func(ctx context.Context, input *ForgotPasswordHTTPInput) (*ForgotPasswordOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		dto, errResp := svc.ForgotPassword(ctx, input.Body.Email)
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &ForgotPasswordOutput{}
+		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-reset-password",
+		Method:      http.MethodPost,
+		Path:        "/reset-password",
+		Summary:     "Reset password with a 30-minute token and revoke all sessions",
+		Middlewares: resetPasswordMiddlewares,
+	}, func(ctx context.Context, input *ResetPasswordHTTPInput) (*ResetPasswordOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		dto, errResp := svc.ResetPassword(ctx, input.Body.Token, input.Body.NewPassword)
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &ResetPasswordOutput{}
+		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-change-password",
+		Method:      http.MethodPost,
+		Path:        "/change-password",
+		Summary:     "Change account password and revoke other refresh sessions",
+		Middlewares: changePasswordMiddlewares,
+	}, func(ctx context.Context, input *ChangePasswordHTTPInput) (*ChangePasswordOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		principal, ok := PrincipalFromContext(ctx)
+		if !ok {
+			return nil, platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+		}
+		rawCookie, _ := ctx.Value(refreshCookieCtxKey{}).(string)
+		dto, errResp := svc.ChangePassword(ctx, principal.UserID, input.Body.CurrentPassword, input.Body.NewPassword, rawCookie)
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &ChangePasswordOutput{}
+		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(authGroup, huma.Operation{
+		OperationID: "auth-google",
+		Method:      http.MethodPost,
+		Path:        "/google",
+		Summary:     "Authenticate or onboard with a Google ID token",
+		Middlewares: googleMiddlewares,
+	}, func(ctx context.Context, input *GoogleAuthHTTPInput) (*SessionOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		res, errResp := svc.GoogleAuth(ctx, GoogleAuthInput{
+			IDToken:           input.Body.IDToken,
+			Username:          input.Body.Username,
+			DisplayName:       input.Body.DisplayName,
+			PrimaryLanguage:   input.Body.PrimaryLanguage,
+			SelectedLanguages: input.Body.SelectedLanguages,
+			AgeConfirmed:      input.Body.AgeConfirmed,
+			TermsAccepted:     input.Body.TermsAccepted,
+		}, metadataFromContext(ctx))
+		if errResp != nil {
+			return nil, errResp
+		}
+		return buildSessionOutput(res, cfg.CookieSecure), nil
+	})
+
+	huma.Register(v1, huma.Operation{
+		OperationID:   "users-delete-me",
+		Method:        http.MethodDelete,
+		Path:          "/users/me",
+		Tags:          []string{"Users"},
+		Summary:       "Permanently delete authenticated account after step-up verification",
+		DefaultStatus: http.StatusNoContent,
+		Middlewares:   deleteMeMiddlewares,
+	}, func(ctx context.Context, input *DeleteMeHTTPInput) (*LogoutOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Authentication service unavailable.")
+		}
+		principal, ok := PrincipalFromContext(ctx)
+		if !ok {
+			return nil, platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+		}
+		if errResp := svc.DeleteMe(ctx, principal.UserID, DeleteMeInput{
+			Password:      input.Body.Password,
+			GoogleIDToken: input.Body.GoogleIDToken,
+		}); errResp != nil {
+			return nil, errResp
+		}
+		return &LogoutOutput{
+			SetCookie: buildClearRefreshCookie(cfg.CookieSecure),
+		}, nil
 	})
 }
 

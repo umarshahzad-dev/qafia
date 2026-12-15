@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -290,7 +291,10 @@ func TestAuthIntegration(t *testing.T) {
 	logger := platform.NewLogger(io.Discard)
 	queries := db.New(pool)
 	limiter := platform.NewRateLimiter(redisClient, logger)
-	svc := auth.NewService(pool, queries, testJWTSecret, nil, logger)
+	enqueuer := &fakeTaskEnqueuer{}
+	googleVerifier := &fakeGoogleVerifier{tokens: make(map[string]auth.GoogleClaims)}
+	svc := auth.NewService(pool, queries, testJWTSecret, enqueuer, logger)
+	svc.WithGoogleOAuth(googleVerifier, "test-google-client-id")
 
 	now := time.Date(2026, 12, 15, 14, 0, 0, 0, time.UTC)
 	var clockMu sync.Mutex
@@ -298,6 +302,11 @@ func TestAuthIntegration(t *testing.T) {
 		clockMu.Lock()
 		defer clockMu.Unlock()
 		return now
+	}
+	advanceClock := func(d time.Duration) {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		now = now.Add(d)
 	}
 	svc.WithClock(clock)
 	limiter.WithClock(clock)
@@ -680,6 +689,756 @@ func TestAuthIntegration(t *testing.T) {
 		assertErrorCode(t, staleJWT, http.StatusUnauthorized, platform.CodeUnauthenticated)
 	})
 
+	t.Run("email verification and resend verification", func(t *testing.T) {
+		enqueuer.reset()
+		regRec := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.30:1001", map[string]any{
+			"email":             "verify.poet@example.com",
+			"username":          "verify_poet",
+			"displayName":       "Verify Poet",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if regRec.Code != http.StatusCreated {
+			t.Fatalf("register status = %d, want 201; body=%s", regRec.Code, regRec.Body.String())
+		}
+		var regBody struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		if err := json.Unmarshal(regRec.Body.Bytes(), &regBody); err != nil {
+			t.Fatalf("unmarshal register: %v", err)
+		}
+		verifyUID := regBody.Data.User.ID
+		verifyAccess := regBody.Data.AccessToken
+
+		if len(enqueuer.verifyEmails) != 1 || enqueuer.verifyEmails[0].Token == "" {
+			t.Fatalf("expected 1 enqueued verification email, got %+v", enqueuer.verifyEmails)
+		}
+		firstToken := enqueuer.verifyEmails[0].Token
+
+		// Verify SHA-256 token hash exists in auth_tokens.
+		var storedHash string
+		if err := pool.QueryRow(ctx, `SELECT token_hash FROM auth_tokens WHERE user_id = $1 AND purpose = 'email_verify' AND consumed_at IS NULL`, verifyUID).Scan(&storedHash); err != nil {
+			t.Fatalf("query auth_tokens: %v", err)
+		}
+		if storedHash != auth.HashToken(firstToken) {
+			t.Fatalf("stored hash mismatch")
+		}
+
+		// Resend verification -> invalidates firstToken and issues secondToken.
+		resendRec := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.31:1001", nil, verifyAccess, nil, false)
+		if resendRec.Code != http.StatusOK {
+			t.Fatalf("resend status = %d, want 200; body=%s", resendRec.Code, resendRec.Body.String())
+		}
+		var resendBody struct {
+			Data auth.ResendVerificationDTO `json:"data"`
+		}
+		if err := json.Unmarshal(resendRec.Body.Bytes(), &resendBody); err != nil {
+			t.Fatalf("unmarshal resend: %v", err)
+		}
+		if !resendBody.Data.Sent || resendBody.Data.AlreadyVerified {
+			t.Fatalf("unexpected resend payload: %+v", resendBody.Data)
+		}
+		if len(enqueuer.verifyEmails) != 2 {
+			t.Fatalf("expected 2 verification emails after resend, got %d", len(enqueuer.verifyEmails))
+		}
+		secondToken := enqueuer.verifyEmails[1].Token
+
+		// Old token rejected -> 400 BAD_REQUEST.
+		oldRec := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.32:1001", map[string]any{
+			"token": firstToken,
+		}, "", nil, false)
+		assertErrorCode(t, oldRec, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Unknown & empty token rejected -> 400 BAD_REQUEST.
+		unkRec := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.33:1001", map[string]any{
+			"token": "nonexistent-token",
+		}, "", nil, false)
+		assertErrorCode(t, unkRec, http.StatusBadRequest, platform.CodeBadRequest)
+		emptyRec := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.33:1001", map[string]any{
+			"token": "",
+		}, "", nil, false)
+		assertErrorCode(t, emptyRec, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Enqueuer outage on resend -> 503 SERVICE_UNAVAILABLE (and does not invalidate secondToken).
+		enqueuer.setErr(errors.New("redis down"))
+		failResend := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.34:1001", nil, verifyAccess, nil, false)
+		assertErrorCode(t, failResend, http.StatusServiceUnavailable, platform.CodeServiceUnavailable)
+		enqueuer.setErr(nil)
+
+		// Valid secondToken verifies user.
+		okVerify := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.35:1001", map[string]any{
+			"token": secondToken,
+		}, "", nil, false)
+		if okVerify.Code != http.StatusOK || !strings.Contains(okVerify.Body.String(), `"verified":true`) {
+			t.Fatalf("verify-email unexpected response: %d %s", okVerify.Code, okVerify.Body.String())
+		}
+
+		// Reuse of secondToken rejected -> 400 BAD_REQUEST.
+		reuseVerify := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.36:1001", map[string]any{
+			"token": secondToken,
+		}, "", nil, false)
+		assertErrorCode(t, reuseVerify, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Resend when already verified -> 200 alreadyVerified=true no-op.
+		alreadyRec := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.37:1001", nil, verifyAccess, nil, false)
+		if alreadyRec.Code != http.StatusOK || !strings.Contains(alreadyRec.Body.String(), `"alreadyVerified":true`) {
+			t.Fatalf("already verified resend unexpected: %d %s", alreadyRec.Code, alreadyRec.Body.String())
+		}
+
+		// Expired verification token (>24h via clock override) -> 400 BAD_REQUEST.
+		enqueuer.reset()
+		expReg := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.38:1001", map[string]any{
+			"email":             "expired.verify@example.com",
+			"username":          "expired_verify",
+			"displayName":       "Expired Verify",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if expReg.Code != http.StatusCreated {
+			t.Fatalf("exp register status = %d, want 201", expReg.Code)
+		}
+		expToken := enqueuer.verifyEmails[0].Token
+		advanceClock(24*time.Hour + time.Minute)
+		expRec := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.39:1001", map[string]any{
+			"token": expToken,
+		}, "", nil, false)
+		assertErrorCode(t, expRec, http.StatusBadRequest, platform.CodeBadRequest)
+	})
+
+	t.Run("password recovery and change password", func(t *testing.T) {
+		enqueuer.reset()
+		// Register active user and a second suspended user.
+		regRec := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.40:1001", map[string]any{
+			"email":             "recover.poet@example.com",
+			"username":          "recover_poet",
+			"displayName":       "Recover Poet",
+			"password":          "initial-passphrase-1",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if regRec.Code != http.StatusCreated {
+			t.Fatalf("register recover user status = %d, want 201", regRec.Code)
+		}
+		var regBody struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		if err := json.Unmarshal(regRec.Body.Bytes(), &regBody); err != nil {
+			t.Fatalf("unmarshal recover reg: %v", err)
+		}
+		recUID := regBody.Data.User.ID
+		oldAccess := regBody.Data.AccessToken
+		oldCookie := findCookie(regRec.Result().Cookies(), auth.RefreshCookieName)
+
+		suspReg := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.41:1001", map[string]any{
+			"email":             "suspended.recover@example.com",
+			"username":          "suspended_rec",
+			"displayName":       "Suspended Rec",
+			"password":          "initial-passphrase-2",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if suspReg.Code != http.StatusCreated {
+			t.Fatalf("register suspended user status = %d", suspReg.Code)
+		}
+		var suspBody struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(suspReg.Body.Bytes(), &suspBody)
+		setStatus(ctx, t, pool, suspBody.Data.User.ID, "suspended")
+
+		enqueuer.reset()
+
+		// Invalid email -> 422 VALIDATION_ERROR.
+		badForgot := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", "198.51.100.42:1001", map[string]any{
+			"email": "not-an-email",
+		}, "", nil, false)
+		assertErrorCode(t, badForgot, http.StatusUnprocessableEntity, platform.CodeValidationError)
+
+		// Unknown email, suspended user, active user -> identical 200 OK; only active user receives token.
+		unkForgot := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", "198.51.100.43:1001", map[string]any{
+			"email": "nobody@example.com",
+		}, "", nil, false)
+		suspForgot := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", "198.51.100.44:1001", map[string]any{
+			"email": "suspended.recover@example.com",
+		}, "", nil, false)
+		actForgot := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", "198.51.100.45:1001", map[string]any{
+			"email": "RECOVER.POET@example.com",
+		}, "", nil, false)
+		if unkForgot.Code != http.StatusOK || suspForgot.Code != http.StatusOK || actForgot.Code != http.StatusOK {
+			t.Fatalf("forgot-password statuses = (%d, %d, %d), want all 200", unkForgot.Code, suspForgot.Code, actForgot.Code)
+		}
+		if unkForgot.Body.String() != suspForgot.Body.String() || suspForgot.Body.String() != actForgot.Body.String() {
+			t.Fatalf("forgot-password bodies differ: %s vs %s vs %s", unkForgot.Body.String(), suspForgot.Body.String(), actForgot.Body.String())
+		}
+		if len(enqueuer.resetEmails) != 1 || enqueuer.resetEmails[0].UserID != recUID {
+			t.Fatalf("expected exactly 1 reset email for active user, got %+v", enqueuer.resetEmails)
+		}
+		resetTok1 := enqueuer.resetEmails[0].Token
+
+		// Short newPassword -> 422; empty/unknown token -> 400.
+		shortReset := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.46:1001", map[string]any{
+			"token":       resetTok1,
+			"newPassword": "short",
+		}, "", nil, false)
+		assertErrorCode(t, shortReset, http.StatusUnprocessableEntity, platform.CodeValidationError)
+
+		emptyTokReset := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.46:1001", map[string]any{
+			"token":       "",
+			"newPassword": "valid-new-password",
+		}, "", nil, false)
+		assertErrorCode(t, emptyTokReset, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Suspended user reset token -> 403 ACCOUNT_SUSPENDED.
+		suspResetTok, suspResetHash, _ := auth.GenerateOpaqueToken()
+		_, err := pool.Exec(ctx, `
+			INSERT INTO auth_tokens (id, user_id, purpose, token_hash, expires_at)
+			VALUES ($1, $2, 'password_reset', $3, $4)
+		`, uuid.New(), suspBody.Data.User.ID, suspResetHash, clock().Add(15*time.Minute))
+		if err != nil {
+			t.Fatalf("insert suspended reset token: %v", err)
+		}
+		suspResetRec := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.47:1001", map[string]any{
+			"token":       suspResetTok,
+			"newPassword": "valid-new-password",
+		}, "", nil, false)
+		assertErrorCode(t, suspResetRec, http.StatusForbidden, platform.CodeAccountSuspended)
+
+		// Expired reset token (>30m) -> 400 BAD_REQUEST.
+		advanceClock(31 * time.Minute)
+		expResetRec := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.48:1001", map[string]any{
+			"token":       resetTok1,
+			"newPassword": "valid-new-password",
+		}, "", nil, false)
+		assertErrorCode(t, expResetRec, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Re-issue fresh reset token -> succeeds, bumps token_version, revokes all refresh tokens.
+		enqueuer.reset()
+		reForgot := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", "198.51.100.49:1001", map[string]any{
+			"email": "recover.poet@example.com",
+		}, "", nil, false)
+		if reForgot.Code != http.StatusOK || len(enqueuer.resetEmails) != 1 {
+			t.Fatalf("re-forgot failed: %d", reForgot.Code)
+		}
+		resetTok2 := enqueuer.resetEmails[0].Token
+
+		okReset := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.50:1001", map[string]any{
+			"token":       resetTok2,
+			"newPassword": "reset-passphrase-2",
+		}, "", nil, false)
+		if okReset.Code != http.StatusOK || !strings.Contains(okReset.Body.String(), `"reset":true`) {
+			t.Fatalf("reset-password unexpected: %d %s", okReset.Code, okReset.Body.String())
+		}
+
+		// Reused resetTok2 -> 400.
+		reuseReset := doJSON(http.MethodPost, "/api/v1/auth/reset-password", "198.51.100.51:1001", map[string]any{
+			"token":       resetTok2,
+			"newPassword": "another-password-3",
+		}, "", nil, false)
+		assertErrorCode(t, reuseReset, http.StatusBadRequest, platform.CodeBadRequest)
+
+		// Old access JWT invalidated, old refresh token revoked.
+		oldMe := doJSON(http.MethodGet, "/api/v1/auth/me", "198.51.100.52:1001", nil, oldAccess, nil, false)
+		assertErrorCode(t, oldMe, http.StatusUnauthorized, platform.CodeUnauthenticated)
+		oldRef := doJSON(http.MethodPost, "/api/v1/auth/refresh", "198.51.100.52:1001", nil, "", oldCookie, true)
+		assertErrorCode(t, oldRef, http.StatusUnauthorized, platform.CodeTokenReuseDetected)
+
+		// Login with new password succeeds across two independent sessions (A & B).
+		loginA := doJSON(http.MethodPost, "/api/v1/auth/login", "198.51.100.53:1001", map[string]any{
+			"email":    "recover.poet@example.com",
+			"password": "reset-passphrase-2",
+		}, "", nil, false)
+		loginB := doJSON(http.MethodPost, "/api/v1/auth/login", "198.51.100.54:1001", map[string]any{
+			"email":    "recover.poet@example.com",
+			"password": "reset-passphrase-2",
+		}, "", nil, false)
+		if loginA.Code != http.StatusOK || loginB.Code != http.StatusOK {
+			t.Fatalf("login A/B failed: %d / %d", loginA.Code, loginB.Code)
+		}
+		var sessA auth.SessionDTO
+		var wrapA struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(loginA.Body.Bytes(), &wrapA)
+		sessA = wrapA.Data
+		cookieA := findCookie(loginA.Result().Cookies(), auth.RefreshCookieName)
+		cookieB := findCookie(loginB.Result().Cookies(), auth.RefreshCookieName)
+
+		// Change password with wrong current password -> 401.
+		wrongChg := doJSON(http.MethodPost, "/api/v1/auth/change-password", "198.51.100.55:1001", map[string]any{
+			"currentPassword": "wrong-password",
+			"newPassword":     "changed-passphrase-3",
+		}, sessA.AccessToken, cookieA, false)
+		assertErrorCode(t, wrongChg, http.StatusUnauthorized, platform.CodeInvalidCredentials)
+
+		// Change password with valid currentPassword + cookieA -> returns fresh SessionDTO, preserves cookieA, revokes cookieB.
+		okChg := doJSON(http.MethodPost, "/api/v1/auth/change-password", "198.51.100.56:1001", map[string]any{
+			"currentPassword": "reset-passphrase-2",
+			"newPassword":     "changed-passphrase-3",
+		}, sessA.AccessToken, cookieA, false)
+		if okChg.Code != http.StatusOK {
+			t.Fatalf("change-password status = %d, want 200; body=%s", okChg.Code, okChg.Body.String())
+		}
+		if findCookie(okChg.Result().Cookies(), auth.RefreshCookieName) != nil {
+			t.Fatal("change-password should not overwrite qafia_refresh cookie")
+		}
+		var chgWrap struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		if err := json.Unmarshal(okChg.Body.Bytes(), &chgWrap); err != nil {
+			t.Fatalf("unmarshal change-password: %v", err)
+		}
+		if chgWrap.Data.AccessToken == "" || chgWrap.Data.AccessToken == sessA.AccessToken {
+			t.Fatal("expected fresh accessToken from change-password")
+		}
+
+		// Old access JWT sessA invalidated -> 401; fresh access JWT works -> 200.
+		assertErrorCode(t, doJSON(http.MethodGet, "/api/v1/auth/me", "198.51.100.57:1001", nil, sessA.AccessToken, nil, false), http.StatusUnauthorized, platform.CodeUnauthenticated)
+		if meFresh := doJSON(http.MethodGet, "/api/v1/auth/me", "198.51.100.57:1001", nil, chgWrap.Data.AccessToken, nil, false); meFresh.Code != http.StatusOK {
+			t.Fatalf("fresh access token /auth/me status = %d, want 200", meFresh.Code)
+		}
+
+		// Session B revoked -> 401 TOKEN_REUSE_DETECTED; Session A preserved -> 200!
+		assertErrorCode(t, doJSON(http.MethodPost, "/api/v1/auth/refresh", "198.51.100.58:1001", nil, "", cookieB, true), http.StatusUnauthorized, platform.CodeTokenReuseDetected)
+		if refA := doJSON(http.MethodPost, "/api/v1/auth/refresh", "198.51.100.58:1001", nil, "", cookieA, true); refA.Code != http.StatusOK {
+			t.Fatalf("preserved session A refresh status = %d, want 200; body=%s", refA.Code, refA.Body.String())
+		}
+
+		// Google-only user calling change-password -> 401 INVALID_CREDENTIALS.
+		var gUserID uuid.UUID
+		if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE email = 'google@example.com'`).Scan(&gUserID); err != nil {
+			t.Fatalf("lookup google@example.com: %v", err)
+		}
+		gTok, err := auth.SignAccessToken(testJWTSecret, gUserID, "user", 1, clock())
+		if err != nil {
+			t.Fatalf("sign google user token: %v", err)
+		}
+		gChg := doJSON(http.MethodPost, "/api/v1/auth/change-password", "198.51.100.59:1001", map[string]any{
+			"currentPassword": "any-password",
+			"newPassword":     "new-valid-passphrase",
+		}, gTok, nil, false)
+		assertErrorCode(t, gChg, http.StatusUnauthorized, platform.CodeInvalidCredentials)
+	})
+
+	t.Run("Google OAuth sign-in, dual-verified E1 linking, and onboarding", func(t *testing.T) {
+		// Unconfigured GOOGLE_CLIENT_ID -> 503 SERVICE_UNAVAILABLE.
+		unconfSvc := auth.NewService(pool, queries, testJWTSecret, enqueuer, logger)
+		if _, errResp := unconfSvc.GoogleAuth(ctx, auth.GoogleAuthInput{IDToken: "tok"}, auth.RequestMetadata{}); errResp == nil || errResp.GetStatus() != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 when Google client ID unconfigured, got %+v", errResp)
+		}
+
+		// Invalid Google ID token -> 401 UNAUTHENTICATED.
+		badTok := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.60:1001", map[string]any{
+			"idToken": "bad-google-token",
+		}, "", nil, false)
+		assertErrorCode(t, badTok, http.StatusUnauthorized, platform.CodeUnauthenticated)
+
+		// Unverified Google email for brand-new user -> 403 EMAIL_NOT_VERIFIED.
+		googleVerifier.set("tok-unverified-new", auth.GoogleClaims{
+			Subject:       "gsub-unver-new",
+			Email:         "unver.google@example.com",
+			EmailVerified: false,
+			Name:          "Unverified",
+			IssuedAt:      clock(),
+		})
+		unverNew := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.61:1001", map[string]any{
+			"idToken": "tok-unverified-new",
+		}, "", nil, false)
+		assertErrorCode(t, unverNew, http.StatusForbidden, platform.CodeEmailNotVerified)
+
+		// First-time Google signup without onboarding fields -> 422 ONBOARDING_REQUIRED.
+		googleVerifier.set("tok-new-1", auth.GoogleClaims{
+			Subject:       "gsub-new-1",
+			Email:         "New.Google@Example.com",
+			EmailVerified: true,
+			Name:          strings.Repeat("آ", 70),
+			IssuedAt:      clock(),
+		})
+		missingOnboard := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.62:1001", map[string]any{
+			"idToken": "tok-new-1",
+		}, "", nil, false)
+		assertErrorCode(t, missingOnboard, http.StatusUnprocessableEntity, platform.CodeOnboardingRequired)
+
+		// Duplicate username during onboarding -> 409 USERNAME_TAKEN.
+		dupUserOnboard := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.63:1001", map[string]any{
+			"idToken":           "tok-new-1",
+			"username":          "mir_taqi",
+			"primaryLanguage":   "ur",
+			"selectedLanguages": []string{"ur", "en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		assertErrorCode(t, dupUserOnboard, http.StatusConflict, platform.CodeUsernameTaken)
+
+		// Valid onboarding -> 200 SessionDTO + qafia_refresh cookie, clamped displayName, password_hash IS NULL, email_verified = true.
+		okOnboard := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.64:1001", map[string]any{
+			"idToken":           "tok-new-1",
+			"username":          "g_poet_new",
+			"primaryLanguage":   "ur",
+			"selectedLanguages": []string{"ur", "en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if okOnboard.Code != http.StatusOK {
+			t.Fatalf("google onboarding status = %d, want 200; body=%s", okOnboard.Code, okOnboard.Body.String())
+		}
+		if findCookie(okOnboard.Result().Cookies(), auth.RefreshCookieName) == nil {
+			t.Fatal("expected qafia_refresh cookie on google onboarding")
+		}
+		var onboardWrap struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(okOnboard.Body.Bytes(), &onboardWrap)
+		if !onboardWrap.Data.User.EmailVerified || len([]rune(onboardWrap.Data.User.DisplayName)) != 60 {
+			t.Fatalf("unexpected google onboarded user: %+v", onboardWrap.Data.User)
+		}
+
+		// Subsequent sign-in with existing google_sub -> 200 OK (no onboarding fields needed).
+		existingSub := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.65:1001", map[string]any{
+			"idToken": "tok-new-1",
+		}, "", nil, false)
+		if existingSub.Code != http.StatusOK {
+			t.Fatalf("existing google_sub status = %d, want 200; body=%s", existingSub.Code, existingSub.Body.String())
+		}
+
+		// Suspended google_sub user -> 403 ACCOUNT_SUSPENDED.
+		setStatus(ctx, t, pool, onboardWrap.Data.User.ID, "suspended")
+		suspSub := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.66:1001", map[string]any{
+			"idToken": "tok-new-1",
+		}, "", nil, false)
+		assertErrorCode(t, suspSub, http.StatusForbidden, platform.CodeAccountSuspended)
+		setStatus(ctx, t, pool, onboardWrap.Data.User.ID, "active")
+
+		// Dual-verified E1 matrix:
+		// (a) Qafia unverified + Google verified -> 409 EMAIL_EXISTS_UNVERIFIED.
+		qUnverReg := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.67:1001", map[string]any{
+			"email":             "e1.unver@example.com",
+			"username":          "e1_unver",
+			"displayName":       "E1 Unver",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if qUnverReg.Code != http.StatusCreated {
+			t.Fatalf("e1 register status = %d", qUnverReg.Code)
+		}
+		googleVerifier.set("tok-e1-unver", auth.GoogleClaims{
+			Subject:       "gsub-e1-unver",
+			Email:         "e1.unver@example.com",
+			EmailVerified: true,
+			Name:          "E1 Unver",
+			IssuedAt:      clock(),
+		})
+		e1FailQ := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.68:1001", map[string]any{
+			"idToken": "tok-e1-unver",
+		}, "", nil, false)
+		assertErrorCode(t, e1FailQ, http.StatusConflict, platform.CodeEmailExistsUnverified)
+
+		// (b) Qafia verified + Google unverified -> 409 EMAIL_EXISTS_UNVERIFIED.
+		if _, err := pool.Exec(ctx, `UPDATE users SET email_verified = TRUE WHERE email = 'e1.unver@example.com'`); err != nil {
+			t.Fatalf("verify e1 user: %v", err)
+		}
+		googleVerifier.set("tok-e1-gunver", auth.GoogleClaims{
+			Subject:       "gsub-e1-unver",
+			Email:         "e1.unver@example.com",
+			EmailVerified: false,
+			Name:          "E1 Unver",
+			IssuedAt:      clock(),
+		})
+		e1FailG := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.69:1001", map[string]any{
+			"idToken": "tok-e1-gunver",
+		}, "", nil, false)
+		assertErrorCode(t, e1FailG, http.StatusConflict, platform.CodeEmailExistsUnverified)
+
+		// (c) Both verified -> links google_sub and signs in (200).
+		e1LinkOK := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.70:1001", map[string]any{
+			"idToken": "tok-e1-unver",
+		}, "", nil, false)
+		if e1LinkOK.Code != http.StatusOK {
+			t.Fatalf("e1 dual-verified link status = %d, want 200; body=%s", e1LinkOK.Code, e1LinkOK.Body.String())
+		}
+		var linkedSub string
+		if err := pool.QueryRow(ctx, `SELECT google_sub FROM users WHERE email = 'e1.unver@example.com'`).Scan(&linkedSub); err != nil || linkedSub != "gsub-e1-unver" {
+			t.Fatalf("expected google_sub linked, got %q (err=%v)", linkedSub, err)
+		}
+	})
+
+	t.Run("step-up hybrid account deletion and Postgres counter/comment invariants", func(t *testing.T) {
+		enqueuer.reset()
+		// Create user A (victim/target) and user B (to be deleted, password-based) and user C (third commenter).
+		regA := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.71:1001", map[string]any{
+			"email":             "del.target@example.com",
+			"username":          "del_target",
+			"displayName":       "Del Target",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		regB := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.72:1001", map[string]any{
+			"email":             "del.actor@example.com",
+			"username":          "del_actor",
+			"displayName":       "Del Actor",
+			"password":          "actor-secret-pass",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		regC := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.73:1001", map[string]any{
+			"email":             "del.third@example.com",
+			"username":          "del_third",
+			"displayName":       "Del Third",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if regA.Code != http.StatusCreated || regB.Code != http.StatusCreated || regC.Code != http.StatusCreated {
+			t.Fatalf("register users for delete test failed: %d %d %d", regA.Code, regB.Code, regC.Code)
+		}
+		var wrapA, wrapB, wrapC struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(regA.Body.Bytes(), &wrapA)
+		_ = json.Unmarshal(regB.Body.Bytes(), &wrapB)
+		_ = json.Unmarshal(regC.Body.Bytes(), &wrapC)
+
+		userA := wrapA.Data.User.ID
+		userB := wrapB.Data.User.ID
+		userC := wrapC.Data.User.ID
+		accessB := wrapB.Data.AccessToken
+
+		// Rejects missing / wrong password -> 401 INVALID_CREDENTIALS.
+		assertErrorCode(t, doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.74:1001", map[string]any{}, accessB, nil, false), http.StatusUnauthorized, platform.CodeInvalidCredentials)
+		assertErrorCode(t, doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.74:1001", map[string]any{"password": "wrong-password"}, accessB, nil, false), http.StatusUnauthorized, platform.CodeInvalidCredentials)
+
+		// Seed social graph, poems, likes, reposts, comments/replies, media_assets, reports, admin_audit_logs.
+		poemID := uuid.New()
+		commentAWithBReply := uuid.New()
+		replyBOnA := uuid.New()
+		commentBWithCReply := uuid.New()
+		replyCOnB := uuid.New()
+		commentBOnlyOwnReply := uuid.New()
+		replyBOnOwnB := uuid.New()
+		commentBLeaf := uuid.New()
+		reportID := uuid.New()
+		auditID := uuid.New()
+
+		seedStmts := []struct {
+			sql  string
+			args []any
+		}{
+			{`INSERT INTO follows (follower_id, following_id) VALUES ($1, $2), ($3, $1)`, []any{userB, userA, userC}},
+			{`UPDATE users SET followers_count = 1, following_count = 1 WHERE id = $1`, []any{userA}},
+			{`UPDATE users SET followers_count = 0, following_count = 1 WHERE id = $1`, []any{userC}},
+			{
+				`INSERT INTO poems (id, author_id, title, content, language, status, published_at, likes_count, comments_count, reposts_count)
+				 VALUES ($1, $2, 'Target Poem', 'This is a poem with enough characters.', 'en', 'published', NOW(), 2, 7, 1)`,
+				[]any{poemID, userA},
+			},
+			{`INSERT INTO poem_likes (user_id, poem_id) VALUES ($1, $2), ($3, $2)`, []any{userB, poemID, userC}},
+			{`INSERT INTO reposts (id, user_id, poem_id) VALUES ($1, $2, $3)`, []any{uuid.New(), userB, poemID}},
+			{
+				`INSERT INTO comments (id, poem_id, author_id, parent_id, content, likes_count, replies_count) VALUES
+					($1, $4, $3, NULL, 'User A parent', 1, 1),
+					($2, $4, $5, $1,   'User B reply on A', 0, 0),
+					($6, $4, $5, NULL, 'User B parent with C reply', 0, 1),
+					($7, $4, $8, $6,   'User C reply on B', 0, 0),
+					($9, $4, $5, NULL, 'User B parent with only own reply', 0, 1),
+					($10, $4, $5, $9,  'User B own reply on B', 0, 0),
+					($11, $4, $5, NULL, 'User B leaf comment', 0, 0)`,
+				[]any{commentAWithBReply, replyBOnA, userA, poemID, userB, commentBWithCReply, replyCOnB, userC, commentBOnlyOwnReply, replyBOnOwnB, commentBLeaf},
+			},
+			{`INSERT INTO comment_likes (user_id, comment_id) VALUES ($1, $2)`, []any{userB, commentAWithBReply}},
+			{
+				`INSERT INTO media_assets (id, owner_id, purpose, storage_key, mime_type, size_bytes, status)
+				 VALUES ($1, $2, 'avatar', 'avatars/del_actor.webp', 'image/webp', 1024, 'active')`,
+				[]any{uuid.New(), userB},
+			},
+			{
+				`INSERT INTO reports (id, reporter_id, target_type, target_id, reason)
+				 VALUES ($1, $2, 'poem', $3, 'spam')`,
+				[]any{reportID, userB, poemID},
+			},
+			{
+				`INSERT INTO admin_audit_logs (id, admin_id, action, target_type, target_id, report_id, reason)
+				 VALUES ($1, $2, 'resolve_report', 'report', $3, $3, 'Resolved test report')`,
+				[]any{auditID, userB, reportID},
+			},
+		}
+		for i, stmt := range seedStmts {
+			if _, err := pool.Exec(ctx, stmt.sql, stmt.args...); err != nil {
+				t.Fatalf("seed delete graph stmt %d: %v", i, err)
+			}
+		}
+
+		// Delete user B with valid password -> 204 + cleared qafia_refresh cookie.
+		delRec := doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.75:1001", map[string]any{
+			"password": "actor-secret-pass",
+		}, accessB, nil, false)
+		if delRec.Code != http.StatusNoContent {
+			t.Fatalf("DELETE /users/me status = %d, want 204; body=%s", delRec.Code, delRec.Body.String())
+		}
+		cleared := findCookie(delRec.Result().Cookies(), auth.RefreshCookieName)
+		if cleared == nil || cleared.MaxAge != -1 {
+			t.Fatalf("expected cleared qafia_refresh cookie on delete, got %+v", cleared)
+		}
+
+		// Subsequent /auth/me returns 401.
+		assertErrorCode(t, doJSON(http.MethodGet, "/api/v1/auth/me", "198.51.100.75:1001", nil, accessB, nil, false), http.StatusUnauthorized, platform.CodeUnauthenticated)
+
+		// Verify counters on userA & userC.
+		var aFollowers, aFollowing, cFollowing int32
+		if err := pool.QueryRow(ctx, `SELECT followers_count, following_count FROM users WHERE id = $1`, userA).Scan(&aFollowers, &aFollowing); err != nil {
+			t.Fatalf("query userA counts: %v", err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT following_count FROM users WHERE id = $1`, userC).Scan(&cFollowing); err != nil {
+			t.Fatalf("query userC counts: %v", err)
+		}
+		if aFollowers != 0 || aFollowing != 1 || cFollowing != 0 {
+			t.Fatalf("unexpected user counts after delete: aFollowers=%d aFollowing=%d cFollowing=%d", aFollowers, aFollowing, cFollowing)
+		}
+
+		// Verify poem counters: likes_count=1 (only C remains), reposts_count=0, comments_count=3 (commentAWithBReply + anonymized commentBWithCReply + replyCOnB).
+		var pLikes, pComments, pReposts int32
+		if err := pool.QueryRow(ctx, `SELECT likes_count, comments_count, reposts_count FROM poems WHERE id = $1`, poemID).Scan(&pLikes, &pComments, &pReposts); err != nil {
+			t.Fatalf("query poem counts: %v", err)
+		}
+		if pLikes != 1 || pComments != 3 || pReposts != 0 {
+			t.Fatalf("unexpected poem counts: likes=%d comments=%d reposts=%d", pLikes, pComments, pReposts)
+		}
+
+		// Verify commentAWithBReply: likes_count=0, replies_count=0.
+		var aComLikes, aComReplies int32
+		if err := pool.QueryRow(ctx, `SELECT likes_count, replies_count FROM comments WHERE id = $1`, commentAWithBReply).Scan(&aComLikes, &aComReplies); err != nil {
+			t.Fatalf("query commentA: %v", err)
+		}
+		if aComLikes != 0 || aComReplies != 0 {
+			t.Fatalf("unexpected commentA counts: likes=%d replies=%d", aComLikes, aComReplies)
+		}
+
+		// Verify commentBWithCReply was anonymized.
+		var isDeletedAuthor bool
+		var anonContent string
+		var anonAuthorID *uuid.UUID
+		if err := pool.QueryRow(ctx, `SELECT author_id, is_deleted_author, content FROM comments WHERE id = $1`, commentBWithCReply).Scan(&anonAuthorID, &isDeletedAuthor, &anonContent); err != nil {
+			t.Fatalf("query anonymized comment: %v", err)
+		}
+		if anonAuthorID != nil || !isDeletedAuthor || anonContent != "[deleted]" {
+			t.Fatalf("expected anonymized comment, got author=%v deleted=%v content=%q", anonAuthorID, isDeletedAuthor, anonContent)
+		}
+
+		// Verify commentBOnlyOwnReply, replyBOnOwnB, commentBLeaf, replyBOnA were hard-deleted.
+		var remCount int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM comments WHERE id = ANY($1::uuid[])`, []uuid.UUID{replyBOnA, commentBOnlyOwnReply, replyBOnOwnB, commentBLeaf}).Scan(&remCount); err != nil {
+			t.Fatalf("count deleted comments: %v", err)
+		}
+		if remCount != 0 {
+			t.Fatalf("expected 0 remaining deleted comments, got %d", remCount)
+		}
+
+		// Verify reports & admin_audit_logs preserved with NULL reporter_id / admin_id.
+		var repReporter, audAdmin *uuid.UUID
+		if err := pool.QueryRow(ctx, `SELECT reporter_id FROM reports WHERE id = $1`, reportID).Scan(&repReporter); err != nil || repReporter != nil {
+			t.Fatalf("expected report preserved with NULL reporter_id, got %v (err=%v)", repReporter, err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT admin_id FROM admin_audit_logs WHERE id = $1`, auditID).Scan(&audAdmin); err != nil || audAdmin != nil {
+			t.Fatalf("expected audit log preserved with NULL admin_id, got %v (err=%v)", audAdmin, err)
+		}
+
+		// Verify S3 media keys enqueued.
+		if len(enqueuer.mediaKeys) != 1 || len(enqueuer.mediaKeys[0]) != 1 || enqueuer.mediaKeys[0][0] != "avatars/del_actor.webp" {
+			t.Fatalf("expected enqueued media delete key avatars/del_actor.webp, got %+v", enqueuer.mediaKeys)
+		}
+
+		// Google-only user step-up delete checks: stale iat (401), mismatched sub (401), fresh matching token (204).
+		googleVerifier.set("tok-del-g-fresh", auth.GoogleClaims{
+			Subject:       "gsub-del-g",
+			Email:         "del.google@example.com",
+			EmailVerified: true,
+			Name:          "Del Google",
+			IssuedAt:      clock(),
+		})
+		gDelReg := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.76:1001", map[string]any{
+			"idToken":           "tok-del-g-fresh",
+			"username":          "del_google",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if gDelReg.Code != http.StatusOK {
+			t.Fatalf("google reg for delete status = %d", gDelReg.Code)
+		}
+		var gDelWrap struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(gDelReg.Body.Bytes(), &gDelWrap)
+		gAccess := gDelWrap.Data.AccessToken
+
+		googleVerifier.set("tok-del-g-stale", auth.GoogleClaims{
+			Subject:       "gsub-del-g",
+			Email:         "del.google@example.com",
+			EmailVerified: true,
+			Name:          "Del Google",
+			IssuedAt:      clock().Add(-11 * time.Minute),
+		})
+		assertErrorCode(t, doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.77:1001", map[string]any{
+			"googleIdToken": "tok-del-g-stale",
+		}, gAccess, nil, false), http.StatusUnauthorized, platform.CodeInvalidCredentials)
+
+		googleVerifier.set("tok-del-g-wrongsub", auth.GoogleClaims{
+			Subject:       "gsub-other",
+			Email:         "del.google@example.com",
+			EmailVerified: true,
+			Name:          "Del Google",
+			IssuedAt:      clock(),
+		})
+		assertErrorCode(t, doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.77:1001", map[string]any{
+			"googleIdToken": "tok-del-g-wrongsub",
+		}, gAccess, nil, false), http.StatusUnauthorized, platform.CodeInvalidCredentials)
+
+		okGDel := doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.77:1001", map[string]any{
+			"googleIdToken": "tok-del-g-fresh",
+		}, gAccess, nil, false)
+		if okGDel.Code != http.StatusNoContent {
+			t.Fatalf("google DELETE /users/me status = %d, want 204; body=%s", okGDel.Code, okGDel.Body.String())
+		}
+	})
+
+	t.Run("new auth endpoints enforce IP rate limit", func(t *testing.T) {
+		ip := "203.0.113.88:9000"
+		for i := 0; i < 10; i++ {
+			rec := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", ip, map[string]any{
+				"email": "nobody@example.com",
+			}, "", nil, false)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("forgot-password %d status = %d, want 200", i+1, rec.Code)
+			}
+		}
+		limited := doJSON(http.MethodPost, "/api/v1/auth/forgot-password", ip, map[string]any{
+			"email": "nobody@example.com",
+		}, "", nil, false)
+		assertErrorCode(t, limited, http.StatusTooManyRequests, platform.CodeRateLimited)
+		if limited.Header().Get("Retry-After") == "" {
+			t.Fatal("expected Retry-After header on 429")
+		}
+	})
+
 	t.Run("auth endpoint rate limiting and Redis outage behavior", func(t *testing.T) {
 		ip := "203.0.113.99:9000"
 		for i := 0; i < 10; i++ {
@@ -749,4 +1508,84 @@ func assertErrorCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus in
 	if env.ErrorBody.RequestID == "" {
 		t.Fatalf("expected non-empty requestId in error envelope: %s", rec.Body.String())
 	}
+}
+
+type enqueuedEmail struct {
+	UserID uuid.UUID
+	Email  string
+	Token  string
+}
+
+type fakeTaskEnqueuer struct {
+	mu           sync.Mutex
+	verifyEmails []enqueuedEmail
+	resetEmails  []enqueuedEmail
+	mediaKeys    [][]string
+	err          error
+}
+
+func (f *fakeTaskEnqueuer) reset() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.verifyEmails = nil
+	f.resetEmails = nil
+	f.mediaKeys = nil
+	f.err = nil
+}
+
+func (f *fakeTaskEnqueuer) setErr(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.err = err
+}
+
+func (f *fakeTaskEnqueuer) EnqueueVerificationEmail(_ context.Context, userID uuid.UUID, email, rawToken string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.verifyEmails = append(f.verifyEmails, enqueuedEmail{UserID: userID, Email: email, Token: rawToken})
+	return nil
+}
+
+func (f *fakeTaskEnqueuer) EnqueuePasswordResetEmail(_ context.Context, userID uuid.UUID, email, rawToken string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.resetEmails = append(f.resetEmails, enqueuedEmail{UserID: userID, Email: email, Token: rawToken})
+	return nil
+}
+
+func (f *fakeTaskEnqueuer) EnqueueMediaDeleteKeys(_ context.Context, keys []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.mediaKeys = append(f.mediaKeys, append([]string(nil), keys...))
+	return nil
+}
+
+type fakeGoogleVerifier struct {
+	mu     sync.Mutex
+	tokens map[string]auth.GoogleClaims
+}
+
+func (f *fakeGoogleVerifier) set(idToken string, claims auth.GoogleClaims) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tokens[idToken] = claims
+}
+
+func (f *fakeGoogleVerifier) VerifyIDToken(_ context.Context, idToken, _ string) (auth.GoogleClaims, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	claims, ok := f.tokens[idToken]
+	if !ok {
+		return auth.GoogleClaims{}, errors.New("invalid google id token")
+	}
+	return claims, nil
 }

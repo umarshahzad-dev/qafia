@@ -14,6 +14,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anonymizeUserParentCommentsOnOtherPoems = `-- name: AnonymizeUserParentCommentsOnOtherPoems :exec
+UPDATE comments c
+SET author_id = NULL,
+    is_deleted_author = TRUE,
+    content = '[deleted]',
+    updated_at = NOW()
+FROM poems p
+WHERE c.poem_id = p.id
+  AND c.author_id = $1
+  AND c.parent_id IS NULL
+  AND c.replies_count > 0
+  AND p.author_id <> $1
+`
+
+func (q *Queries) AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, anonymizeUserParentCommentsOnOtherPoems, authorID)
+	return err
+}
+
+const consumeActiveAuthTokensByUserPurpose = `-- name: ConsumeActiveAuthTokensByUserPurpose :exec
+UPDATE auth_tokens
+SET consumed_at = $3
+WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL
+`
+
+type ConsumeActiveAuthTokensByUserPurposeParams struct {
+	UserID     uuid.UUID
+	Purpose    string
+	ConsumedAt *time.Time
+}
+
+func (q *Queries) ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error {
+	_, err := q.db.Exec(ctx, consumeActiveAuthTokensByUserPurpose, arg.UserID, arg.Purpose, arg.ConsumedAt)
+	return err
+}
+
 const countActiveLanguagesByCodes = `-- name: CountActiveLanguagesByCodes :one
 SELECT COUNT(*)
 FROM languages
@@ -27,6 +63,44 @@ func (q *Queries) CountActiveLanguagesByCodes(ctx context.Context, codes []strin
 	return count, err
 }
 
+const createAuthToken = `-- name: CreateAuthToken :one
+INSERT INTO auth_tokens (
+    id, user_id, purpose, token_hash, expires_at
+) VALUES (
+    $1, $2, $3, $4, $5
+)
+RETURNING id, user_id, purpose, token_hash, expires_at, consumed_at, created_at
+`
+
+type CreateAuthTokenParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Purpose   string
+	TokenHash string
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error) {
+	row := q.db.QueryRow(ctx, createAuthToken,
+		arg.ID,
+		arg.UserID,
+		arg.Purpose,
+		arg.TokenHash,
+		arg.ExpiresAt,
+	)
+	var i AuthToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Purpose,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createDefaultNotificationPreferences = `-- name: CreateDefaultNotificationPreferences :exec
 INSERT INTO notification_preferences (user_id)
 VALUES ($1)
@@ -36,6 +110,75 @@ ON CONFLICT (user_id) DO NOTHING
 func (q *Queries) CreateDefaultNotificationPreferences(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, createDefaultNotificationPreferences, userID)
 	return err
+}
+
+const createGoogleUser = `-- name: CreateGoogleUser :one
+INSERT INTO users (
+    id, email, username, display_name, password_hash, google_sub,
+    role, status, email_verified, age_confirmed_at, terms_accepted_at,
+    interface_language, primary_language, selected_languages, token_version
+) VALUES (
+    $1, $2, $3, $4, NULL, $5,
+    'user', 'active', TRUE, $6, $7,
+    'en', $8, $9, 1
+)
+RETURNING id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
+`
+
+type CreateGoogleUserParams struct {
+	ID                uuid.UUID
+	Email             string
+	Username          string
+	DisplayName       string
+	GoogleSub         pgtype.Text
+	AgeConfirmedAt    time.Time
+	TermsAcceptedAt   time.Time
+	PrimaryLanguage   string
+	SelectedLanguages []string
+}
+
+func (q *Queries) CreateGoogleUser(ctx context.Context, arg CreateGoogleUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createGoogleUser,
+		arg.ID,
+		arg.Email,
+		arg.Username,
+		arg.DisplayName,
+		arg.GoogleSub,
+		arg.AgeConfirmedAt,
+		arg.TermsAcceptedAt,
+		arg.PrimaryLanguage,
+		arg.SelectedLanguages,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.GoogleSub,
+		&i.Role,
+		&i.Status,
+		&i.EmailVerified,
+		&i.AgeConfirmedAt,
+		&i.TermsAcceptedAt,
+		&i.Bio,
+		&i.Location,
+		&i.Influences,
+		&i.AvatarMediaID,
+		&i.CoverMediaID,
+		&i.Theme,
+		&i.InterfaceLanguage,
+		&i.PrimaryLanguage,
+		&i.SelectedLanguages,
+		&i.FollowersCount,
+		&i.FollowingCount,
+		&i.PoemsCount,
+		&i.TokenVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const createRefreshToken = `-- name: CreateRefreshToken :one
@@ -152,6 +295,195 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const decrementCommentLikesCountForDeletedUser = `-- name: DecrementCommentLikesCountForDeletedUser :exec
+UPDATE comments c
+SET likes_count = GREATEST(0, c.likes_count - 1)
+FROM comment_likes cl, poems p
+WHERE cl.user_id = $1
+  AND c.id = cl.comment_id
+  AND p.id = c.poem_id
+  AND p.author_id <> $1
+`
+
+func (q *Queries) DecrementCommentLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementCommentLikesCountForDeletedUser, userID)
+	return err
+}
+
+const decrementFollowersCountForDeletedUser = `-- name: DecrementFollowersCountForDeletedUser :exec
+UPDATE users u
+SET followers_count = GREATEST(0, u.followers_count - 1)
+FROM follows f
+WHERE f.follower_id = $1
+  AND u.id = f.following_id
+`
+
+func (q *Queries) DecrementFollowersCountForDeletedUser(ctx context.Context, followerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementFollowersCountForDeletedUser, followerID)
+	return err
+}
+
+const decrementFollowingCountForDeletedUser = `-- name: DecrementFollowingCountForDeletedUser :exec
+UPDATE users u
+SET following_count = GREATEST(0, u.following_count - 1)
+FROM follows f
+WHERE f.following_id = $1
+  AND u.id = f.follower_id
+`
+
+func (q *Queries) DecrementFollowingCountForDeletedUser(ctx context.Context, followingID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementFollowingCountForDeletedUser, followingID)
+	return err
+}
+
+const decrementPoemLikesCountForDeletedUser = `-- name: DecrementPoemLikesCountForDeletedUser :exec
+UPDATE poems p
+SET likes_count = GREATEST(0, p.likes_count - 1)
+FROM poem_likes pl
+WHERE pl.user_id = $1
+  AND p.id = pl.poem_id
+  AND p.author_id <> $1
+`
+
+func (q *Queries) DecrementPoemLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementPoemLikesCountForDeletedUser, userID)
+	return err
+}
+
+const decrementPoemRepostsCountForDeletedUser = `-- name: DecrementPoemRepostsCountForDeletedUser :exec
+UPDATE poems p
+SET reposts_count = GREATEST(0, p.reposts_count - 1)
+FROM reposts r
+WHERE r.user_id = $1
+  AND p.id = r.poem_id
+  AND p.author_id <> $1
+`
+
+func (q *Queries) DecrementPoemRepostsCountForDeletedUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementPoemRepostsCountForDeletedUser, userID)
+	return err
+}
+
+const deleteUserByID = `-- name: DeleteUserByID :exec
+DELETE FROM users
+WHERE id = $1
+`
+
+func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserByID, id)
+	return err
+}
+
+const deleteUserLeafCommentsOnOtherPoemsAndUpdateCounts = `-- name: DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts :exec
+WITH deleted_comments AS (
+    DELETE FROM comments c
+    USING poems p
+    WHERE c.poem_id = p.id
+      AND c.author_id = $1
+      AND c.parent_id IS NULL
+      AND c.replies_count = 0
+      AND p.author_id <> $1
+    RETURNING c.poem_id
+),
+poem_counts AS (
+    SELECT poem_id, COUNT(*)::integer AS cnt
+    FROM deleted_comments
+    GROUP BY poem_id
+)
+UPDATE poems p
+SET comments_count = GREATEST(0, p.comments_count - pc.cnt)
+FROM poem_counts pc
+WHERE p.id = pc.poem_id
+`
+
+func (q *Queries) DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, deleteUserLeafCommentsOnOtherPoemsAndUpdateCounts, authorID)
+	return err
+}
+
+const deleteUserRepliesOnOtherPoemsAndUpdateCounts = `-- name: DeleteUserRepliesOnOtherPoemsAndUpdateCounts :exec
+WITH deleted_replies AS (
+    DELETE FROM comments c
+    USING poems p
+    WHERE c.poem_id = p.id
+      AND c.author_id = $1
+      AND c.parent_id IS NOT NULL
+      AND p.author_id <> $1
+    RETURNING c.parent_id, c.poem_id
+),
+parent_counts AS (
+    SELECT parent_id, COUNT(*)::integer AS cnt
+    FROM deleted_replies
+    GROUP BY parent_id
+),
+update_parents AS (
+    UPDATE comments parent
+    SET replies_count = GREATEST(0, parent.replies_count - pc.cnt)
+    FROM parent_counts pc
+    WHERE parent.id = pc.parent_id
+),
+poem_counts AS (
+    SELECT poem_id, COUNT(*)::integer AS cnt
+    FROM deleted_replies
+    GROUP BY poem_id
+)
+UPDATE poems p
+SET comments_count = GREATEST(0, p.comments_count - pc.cnt)
+FROM poem_counts pc
+WHERE p.id = pc.poem_id
+`
+
+func (q *Queries) DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, deleteUserRepliesOnOtherPoemsAndUpdateCounts, authorID)
+	return err
+}
+
+const getAuthTokenByHashForUpdate = `-- name: GetAuthTokenByHashForUpdate :one
+SELECT id, user_id, purpose, token_hash, expires_at, consumed_at, created_at
+FROM auth_tokens
+WHERE token_hash = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error) {
+	row := q.db.QueryRow(ctx, getAuthTokenByHashForUpdate, tokenHash)
+	var i AuthToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Purpose,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
+SELECT id, user_id, family_id, token_hash, used_at, revoked_at, expires_at, user_agent, ip_address, created_at
+FROM refresh_tokens
+WHERE token_hash = $1
+`
+
+func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error) {
+	row := q.db.QueryRow(ctx, getRefreshTokenByHash, tokenHash)
+	var i RefreshToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.FamilyID,
+		&i.TokenHash,
+		&i.UsedAt,
+		&i.RevokedAt,
+		&i.ExpiresAt,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getRefreshTokenByHashForUpdate = `-- name: GetRefreshTokenByHashForUpdate :one
 SELECT id, user_id, family_id, token_hash, used_at, revoked_at, expires_at, user_agent, ip_address, created_at
 FROM refresh_tokens
@@ -230,6 +562,46 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 	return i, err
 }
 
+const getUserByGoogleSub = `-- name: GetUserByGoogleSub :one
+SELECT id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
+FROM users
+WHERE google_sub = $1
+`
+
+func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub pgtype.Text) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByGoogleSub, googleSub)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.GoogleSub,
+		&i.Role,
+		&i.Status,
+		&i.EmailVerified,
+		&i.AgeConfirmedAt,
+		&i.TermsAcceptedAt,
+		&i.Bio,
+		&i.Location,
+		&i.Influences,
+		&i.AvatarMediaID,
+		&i.CoverMediaID,
+		&i.Theme,
+		&i.InterfaceLanguage,
+		&i.PrimaryLanguage,
+		&i.SelectedLanguages,
+		&i.FollowersCount,
+		&i.FollowingCount,
+		&i.PoemsCount,
+		&i.TokenVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getUserByID = `-- name: GetUserByID :one
 SELECT id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
 FROM users
@@ -270,6 +642,78 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const linkUserGoogleSub = `-- name: LinkUserGoogleSub :one
+UPDATE users
+SET google_sub = $2, updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
+`
+
+type LinkUserGoogleSubParams struct {
+	ID        uuid.UUID
+	GoogleSub pgtype.Text
+}
+
+func (q *Queries) LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubParams) (User, error) {
+	row := q.db.QueryRow(ctx, linkUserGoogleSub, arg.ID, arg.GoogleSub)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.GoogleSub,
+		&i.Role,
+		&i.Status,
+		&i.EmailVerified,
+		&i.AgeConfirmedAt,
+		&i.TermsAcceptedAt,
+		&i.Bio,
+		&i.Location,
+		&i.Influences,
+		&i.AvatarMediaID,
+		&i.CoverMediaID,
+		&i.Theme,
+		&i.InterfaceLanguage,
+		&i.PrimaryLanguage,
+		&i.SelectedLanguages,
+		&i.FollowersCount,
+		&i.FollowingCount,
+		&i.PoemsCount,
+		&i.TokenVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listUserMediaStorageKeys = `-- name: ListUserMediaStorageKeys :many
+SELECT storage_key
+FROM media_assets
+WHERE owner_id = $1
+`
+
+func (q *Queries) ListUserMediaStorageKeys(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserMediaStorageKeys, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markRefreshTokenUsed = `-- name: MarkRefreshTokenUsed :exec
 UPDATE refresh_tokens
 SET used_at = NOW()
@@ -278,6 +722,50 @@ WHERE id = $1
 
 func (q *Queries) MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markRefreshTokenUsed, id)
+	return err
+}
+
+const markUserEmailVerified = `-- name: MarkUserEmailVerified :exec
+UPDATE users
+SET email_verified = TRUE, updated_at = NOW()
+WHERE id = $1 AND email_verified = FALSE
+`
+
+func (q *Queries) MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markUserEmailVerified, id)
+	return err
+}
+
+const revokeAllUserRefreshTokens = `-- name: RevokeAllUserRefreshTokens :exec
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE user_id = $1 AND revoked_at IS NULL
+`
+
+type RevokeAllUserRefreshTokensParams struct {
+	UserID    uuid.UUID
+	RevokedAt *time.Time
+}
+
+func (q *Queries) RevokeAllUserRefreshTokens(ctx context.Context, arg RevokeAllUserRefreshTokensParams) error {
+	_, err := q.db.Exec(ctx, revokeAllUserRefreshTokens, arg.UserID, arg.RevokedAt)
+	return err
+}
+
+const revokeOtherUserRefreshTokens = `-- name: RevokeOtherUserRefreshTokens :exec
+UPDATE refresh_tokens
+SET revoked_at = $3
+WHERE user_id = $1 AND revoked_at IS NULL AND family_id <> $2
+`
+
+type RevokeOtherUserRefreshTokensParams struct {
+	UserID    uuid.UUID
+	FamilyID  uuid.UUID
+	RevokedAt *time.Time
+}
+
+func (q *Queries) RevokeOtherUserRefreshTokens(ctx context.Context, arg RevokeOtherUserRefreshTokensParams) error {
+	_, err := q.db.Exec(ctx, revokeOtherUserRefreshTokens, arg.UserID, arg.FamilyID, arg.RevokedAt)
 	return err
 }
 
@@ -290,4 +778,50 @@ WHERE family_id = $1 AND revoked_at IS NULL
 func (q *Queries) RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeRefreshTokenFamily, familyID)
 	return err
+}
+
+const updateUserPasswordAndBumpTokenVersion = `-- name: UpdateUserPasswordAndBumpTokenVersion :one
+UPDATE users
+SET password_hash = $2, token_version = token_version + 1, updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
+`
+
+type UpdateUserPasswordAndBumpTokenVersionParams struct {
+	ID           uuid.UUID
+	PasswordHash pgtype.Text
+}
+
+func (q *Queries) UpdateUserPasswordAndBumpTokenVersion(ctx context.Context, arg UpdateUserPasswordAndBumpTokenVersionParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserPasswordAndBumpTokenVersion, arg.ID, arg.PasswordHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.GoogleSub,
+		&i.Role,
+		&i.Status,
+		&i.EmailVerified,
+		&i.AgeConfirmedAt,
+		&i.TermsAcceptedAt,
+		&i.Bio,
+		&i.Location,
+		&i.Influences,
+		&i.AvatarMediaID,
+		&i.CoverMediaID,
+		&i.Theme,
+		&i.InterfaceLanguage,
+		&i.PrimaryLanguage,
+		&i.SelectedLanguages,
+		&i.FollowersCount,
+		&i.FollowingCount,
+		&i.PoemsCount,
+		&i.TokenVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

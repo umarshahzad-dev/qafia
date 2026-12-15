@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change account password and revoke other refresh sessions */
+        post: operations["auth-change-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a 30-minute password reset link */
+        post: operations["auth-forgot-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authenticate or onboard with a Google ID token */
+        post: operations["auth-google"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -89,6 +140,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-issue a 24-hour email verification link */
+        post: operations["auth-resend-verification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset password with a 30-minute token and revoke all sessions */
+        post: operations["auth-reset-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify email address using a 24-hour single-use token */
+        post: operations["auth-verify-email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/languages": {
         parameters: {
             query?: never;
@@ -109,10 +211,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Permanently delete authenticated account after step-up verification */
+        delete: operations["users-delete-me"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ChangePasswordOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ChangePasswordOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["SessionDTO"];
+        };
+        ChangePasswordRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ChangePasswordRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Current account password */
+            currentPassword: string;
+            /** @description New passphrase (8-128 bytes) */
+            newPassword: string;
+        };
+        DeleteMeRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DeleteMeRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Fresh Google ID token (for Google-linked accounts) */
+            googleIdToken?: string;
+            /** @description Current account password (for password accounts) */
+            password?: string;
+        };
         ErrorDetail: {
             code: string;
             fields?: {
@@ -129,6 +281,47 @@ export interface components {
              */
             readonly $schema?: string;
             error: components["schemas"]["ErrorDetail"];
+        };
+        ForgotPasswordOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ForgotPasswordOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["MessageDTO"];
+        };
+        ForgotPasswordRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ForgotPasswordRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Account email address */
+            email: string;
+        };
+        GoogleAuthRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/GoogleAuthRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description User confirms minimum age requirement */
+            ageConfirmed?: boolean;
+            /** @description Optional public display name (1-60 chars) */
+            displayName?: string;
+            /** @description Google OIDC ID token */
+            idToken: string;
+            /** @description Primary writing/reading language code */
+            primaryLanguage?: string;
+            /** @description 1-5 active language codes */
+            selectedLanguages?: string[] | null;
+            /** @description User accepts Terms of Service */
+            termsAccepted?: boolean;
+            /** @description Unique lowercase handle (3-30 chars, required for first-time signup) */
+            username?: string;
         };
         LanguageDTO: {
             /** @description ISO 639-1 language code */
@@ -172,6 +365,9 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["PrivateUserDTO"];
+        };
+        MessageDTO: {
+            message: string;
         };
         PrivateUserDTO: {
             bio: string;
@@ -220,6 +416,43 @@ export interface components {
             /** @description Unique lowercase handle (3-30 chars) */
             username: string;
         };
+        ResendVerificationDTO: {
+            alreadyVerified: boolean;
+            sent: boolean;
+        };
+        ResendVerificationOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResendVerificationOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ResendVerificationDTO"];
+        };
+        ResetPasswordDTO: {
+            reset: boolean;
+        };
+        ResetPasswordOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResetPasswordOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ResetPasswordDTO"];
+        };
+        ResetPasswordRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResetPasswordRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description New passphrase (8-128 bytes) */
+            newPassword: string;
+            /** @description 30-minute password reset token */
+            token: string;
+        };
         SessionDTO: {
             accessToken: string;
             /** Format: int64 */
@@ -235,6 +468,28 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["SessionDTO"];
         };
+        VerifyEmailDTO: {
+            verified: boolean;
+        };
+        VerifyEmailOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/VerifyEmailOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["VerifyEmailDTO"];
+        };
+        VerifyEmailRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/VerifyEmailRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description 24-hour email verification token */
+            token: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -244,6 +499,106 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "auth-change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "auth-forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgotPasswordOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "auth-google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleAuthRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "auth-login": {
         parameters: {
             query?: never;
@@ -399,6 +754,101 @@ export interface operations {
             };
         };
     };
+    "auth-resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendVerificationOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "auth-reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "auth-verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "list-languages": {
         parameters: {
             query?: never;
@@ -416,6 +866,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListLanguagesOutputBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-delete-me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteMeRequestBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

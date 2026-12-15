@@ -8,23 +8,45 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
+	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
+	ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error
 	CountActiveLanguagesByCodes(ctx context.Context, codes []string) (int64, error)
+	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
 	CreateDefaultNotificationPreferences(ctx context.Context, userID uuid.UUID) error
+	CreateGoogleUser(ctx context.Context, arg CreateGoogleUserParams) (User, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DecrementCommentLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DecrementFollowersCountForDeletedUser(ctx context.Context, followerID uuid.UUID) error
+	DecrementFollowingCountForDeletedUser(ctx context.Context, followingID uuid.UUID) error
+	DecrementPoemLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DecrementPoemRepostsCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DeleteUserByID(ctx context.Context, id uuid.UUID) error
+	DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
+	DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
+	GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
+	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenFamilyByHash(ctx context.Context, tokenHash string) (uuid.UUID, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByEmailForPromotion(ctx context.Context, email string) (GetUserByEmailForPromotionRow, error)
+	GetUserByGoogleSub(ctx context.Context, googleSub pgtype.Text) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubParams) (User, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
+	ListUserMediaStorageKeys(ctx context.Context, ownerID uuid.UUID) ([]string, error)
 	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error
+	MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error
 	PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (PromoteUserToAdminRow, error)
+	RevokeAllUserRefreshTokens(ctx context.Context, arg RevokeAllUserRefreshTokensParams) error
+	RevokeOtherUserRefreshTokens(ctx context.Context, arg RevokeOtherUserRefreshTokensParams) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	UpdateUserPasswordAndBumpTokenVersion(ctx context.Context, arg UpdateUserPasswordAndBumpTokenVersionParams) (User, error)
 }
 
 var _ Querier = (*Queries)(nil)

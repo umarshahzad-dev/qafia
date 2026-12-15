@@ -92,7 +92,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 
 	queries := db.New(pool)
 	rateLimiter := platform.NewRateLimiter(redisClient, logger)
-	authSvc := auth.NewService(pool, queries, cfg.JWTAccessSecret, nil, logger)
+
+	enqueuer, err := platform.NewAsynqEnqueuer(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("init asynq enqueuer: %w", err)
+	}
+	defer func() {
+		_ = enqueuer.Close()
+	}()
+
+	authSvc := auth.NewService(pool, queries, cfg.JWTAccessSecret, enqueuer, logger)
+	authSvc.WithGoogleOAuth(auth.NewIDTokenVerifier(), cfg.GoogleClientID)
 
 	router := platform.NewRouter(platform.Dependencies{
 		Config:      cfg,
