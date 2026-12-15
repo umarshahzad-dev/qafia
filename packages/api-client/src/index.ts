@@ -1,10 +1,23 @@
-import createClient, { type ClientOptions } from "openapi-fetch";
+import createClient, {
+	type ClientOptions,
+	type Middleware,
+} from "openapi-fetch";
 import type { components, operations, paths } from "./schema.d.ts";
 
 export type { components, operations, paths };
+export type ApiMiddleware = Middleware;
 export type Language = components["schemas"]["LanguageDTO"];
+export type PrivateUser = components["schemas"]["PrivateUserDTO"];
+export type Session = components["schemas"]["SessionDTO"];
+export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 export type ApiErrorEnvelope = components["schemas"]["ErrorResponse"];
 export type ApiClient = ReturnType<typeof createApiClient>;
+
+export interface ParsedApiError {
+	code?: string;
+	message: string;
+	fields?: Record<string, string[]>;
+}
 
 const API_V1_SUFFIX = "/api/v1";
 
@@ -34,25 +47,55 @@ export function createApiClient(
 }
 
 /**
- * Extracts a safe, human-readable message from a Qafia API error envelope or Error instance.
+ * Extracts a safe, structured error detail (code, message, and field validation errors)
+ * from a Qafia API error envelope or Error instance without leaking raw JSON/stack traces.
  */
-export function extractApiErrorMessage(
+export function extractApiErrorDetail(
 	err: unknown,
 	fallback = "Unable to complete request. Please try again.",
-): string {
+): ParsedApiError {
 	if (typeof err === "object" && err !== null) {
 		if ("error" in err) {
 			const inner = (err as { error?: unknown }).error;
-			if (
-				typeof inner === "object" &&
-				inner !== null &&
-				"message" in inner &&
-				typeof (inner as { message?: unknown }).message === "string"
-			) {
-				const msg = (inner as { message: string }).message.trim();
-				if (msg.length > 0) {
-					return msg;
+			if (typeof inner === "object" && inner !== null) {
+				const rawCode =
+					"code" in inner &&
+					typeof (inner as { code?: unknown }).code === "string"
+						? (inner as { code: string }).code.trim()
+						: "";
+				const rawMessage =
+					"message" in inner &&
+					typeof (inner as { message?: unknown }).message === "string"
+						? (inner as { message: string }).message.trim()
+						: "";
+
+				let fields: Record<string, string[]> | undefined;
+				if ("fields" in inner) {
+					const rawFields = (inner as { fields?: unknown }).fields;
+					if (typeof rawFields === "object" && rawFields !== null) {
+						const parsed: Record<string, string[]> = {};
+						for (const [key, value] of Object.entries(rawFields)) {
+							if (Array.isArray(value)) {
+								const messages = value.filter(
+									(item): item is string =>
+										typeof item === "string" && item.trim().length > 0,
+								);
+								if (messages.length > 0) {
+									parsed[key] = messages;
+								}
+							}
+						}
+						if (Object.keys(parsed).length > 0) {
+							fields = parsed;
+						}
+					}
 				}
+
+				return {
+					...(rawCode.length > 0 ? { code: rawCode } : {}),
+					message: rawMessage.length > 0 ? rawMessage : fallback,
+					...(fields ? { fields } : {}),
+				};
 			}
 		}
 		if (
@@ -61,8 +104,18 @@ export function extractApiErrorMessage(
 			err.message.trim().length > 0 &&
 			!err.message.trim().startsWith("{")
 		) {
-			return err.message.trim();
+			return { message: err.message.trim() };
 		}
 	}
-	return fallback;
+	return { message: fallback };
+}
+
+/**
+ * Extracts a safe, human-readable message from a Qafia API error envelope or Error instance.
+ */
+export function extractApiErrorMessage(
+	err: unknown,
+	fallback = "Unable to complete request. Please try again.",
+): string {
+	return extractApiErrorDetail(err, fallback).message;
 }

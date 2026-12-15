@@ -10,6 +10,7 @@
 - Keep `internal/textnorm` and `internal/prosody` pure Go packages with zero database or network imports.
 - Enforce server-side authorization (ownership, `email_verified`, `role`, bidirectional `blocks`) inside service logic on every route; never trust client-supplied `authorId`, `role`, or counter fields.
 - Update denormalized social counters atomically inside the same SQL transaction as the insert/delete (`ON CONFLICT DO NOTHING RETURNING 1`).
+- Use semantic theme tokens from `apps/web/src/index.css` (`@theme inline`) for all UI components in `apps/web`.
 - Run `make check` in the current turn before claiming any slice passes, and report real command output.
 - Enforce the 3-strike stop-loss: if the same error or test fails 3 consecutive attempts, stop immediately and report the error, attempts, and root-cause hypotheses.
 
@@ -27,3 +28,4 @@
 - Never return `password_hash`, `email` (on public profiles), or raw stack traces in API responses, and never print `.env` values.
 - Never read lockfiles (`pnpm-lock.yaml`, `go.sum`), `node_modules/`, `dist/`, or merged past folders in `specs/features/`.
 - Never weaken test assertions, skip failing tests, suppress TypeScript/Go linter errors, or refactor untouched files.
+- Never use raw hex color literals or default Tailwind palette classes (e.g., `bg-gray-900`, `text-amber-500`) in `apps/web` UI components—always use semantic tokens from `apps/web/src/index.css`.
