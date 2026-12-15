@@ -6,11 +6,15 @@ package db
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
+	GetUserByEmailForPromotion(ctx context.Context, email string) (GetUserByEmailForPromotionRow, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
+	PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (PromoteUserToAdminRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -20,4 +20,5 @@ e2e:
 	@echo "[make e2e] Stub: Playwright E2E suite will be implemented in M2."
 
 promote-admin:
-	@echo "[make promote-admin] Stub: cmd/api --promote-admin $(EMAIL) will be implemented in M0-3."
+	@test -n "$(EMAIL)" || (echo "Usage: make promote-admin EMAIL=user@example.com" && exit 1)
+	cd apps/api && go run ./cmd/api --promote-admin "$(EMAIL)"

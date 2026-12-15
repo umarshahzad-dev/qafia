@@ -1,61 +1,189 @@
-// Package main runs the Qafia HTTP API server.
+// Package main runs the Qafia HTTP API server and operational CLI subcommands.
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
 
-func newRouter() *chi.Mux {
-	router := chi.NewRouter()
-	_ = humachi.New(router, huma.DefaultConfig("Qafia API", "0.1.0"))
-	return router
+func main() {
+	logger := platform.NewLogger(os.Stdout)
+
+	if err := run(context.Background(), os.Args[1:], os.Getenv, logger, os.Stdout); err != nil {
+		logger.Error("api command failed", "error", err)
+		os.Exit(1)
+	}
 }
 
-func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+func run(ctx context.Context, args []string, getenv func(string) string, logger *slog.Logger, stdout io.Writer) error {
+	fs := flag.NewFlagSet("api", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	exportOpenAPIPath := fs.String("export-openapi", "", "Write OpenAPI 3.1 YAML specification to path and exit")
+	promoteEmail := fs.String("promote-admin", "", "Promote a verified user by email to role=admin and exit")
 
-	port := os.Getenv("API_PORT")
-	if port == "" {
-		port = "8080"
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("parse flags: %w", err)
 	}
 
+	if *exportOpenAPIPath != "" {
+		return exportOpenAPI(*exportOpenAPIPath)
+	}
+
+	if *promoteEmail != "" {
+		databaseURL := strings.TrimSpace(getenv("DATABASE_URL"))
+		if databaseURL == "" {
+			return errors.New("DATABASE_URL must be set for --promote-admin")
+		}
+		row, err := promoteAdminByURL(ctx, databaseURL, *promoteEmail)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "promoted user %s (%s) to role=%s\n", row.Email, row.Username, row.Role)
+		return nil
+	}
+
+	cfg, err := platform.LoadConfig(getenv)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	bootCtx, bootCancel := context.WithTimeout(ctx, 10*time.Second)
+	defer bootCancel()
+
+	pool, err := platform.NewDBPool(bootCtx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("connect postgres: %w", err)
+	}
+	defer pool.Close()
+
+	redisClient, err := platform.NewRedisClient(bootCtx, cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("connect redis: %w", err)
+	}
+	defer func() {
+		_ = redisClient.Close()
+	}()
+
+	if _, err := platform.NewS3Client(bootCtx, cfg); err != nil {
+		return fmt.Errorf("init s3 client: %w", err)
+	}
+
+	router := platform.NewRouter(platform.Dependencies{
+		Config:  cfg,
+		Logger:  logger,
+		DB:      pool,
+		Redis:   platform.RedisPinger{Client: redisClient},
+		Queries: db.New(pool),
+		Metrics: platform.NewMetrics(),
+	})
+
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           newRouter(),
+		Addr:              ":" + cfg.APIPort,
+		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("api server starting", "addr", srv.Addr)
+		logger.Info("api server starting", "addr", srv.Addr, "env", cfg.AppEnv)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("api server error", "error", err)
-			stop()
+			errCh <- err
+			return
 		}
+		errCh <- nil
 	}()
 
-	<-ctx.Done()
-	logger.Info("api server shutting down")
+	select {
+	case <-sigCtx.Done():
+		logger.Info("api server shutting down")
+	case err := <-errCh:
+		if err != nil {
+			return fmt.Errorf("api server error: %w", err)
+		}
+		return nil
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Error("api server graceful shutdown failed", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("graceful shutdown failed: %w", err)
 	}
 	logger.Info("api server stopped")
+	return nil
+}
+
+func exportOpenAPI(outPath string) error {
+	yamlBytes, err := platform.ExportOpenAPIYAML()
+	if err != nil {
+		return fmt.Errorf("generate openapi yaml: %w", err)
+	}
+	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("create openapi output directory: %w", err)
+		}
+	}
+	if err := os.WriteFile(outPath, yamlBytes, 0o600); err != nil {
+		return fmt.Errorf("write openapi yaml to %s: %w", outPath, err)
+	}
+	return nil
+}
+
+func promoteAdminByURL(ctx context.Context, databaseURL, email string) (db.PromoteUserToAdminRow, error) {
+	connCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	pool, err := platform.NewDBPool(connCtx, databaseURL)
+	if err != nil {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("connect postgres: %w", err)
+	}
+	defer pool.Close()
+
+	return promoteAdmin(connCtx, db.New(pool), email)
+}
+
+func promoteAdmin(ctx context.Context, queries db.Querier, email string) (db.PromoteUserToAdminRow, error) {
+	trimmed := strings.TrimSpace(email)
+	if trimmed == "" {
+		return db.PromoteUserToAdminRow{}, errors.New("email must not be empty")
+	}
+
+	user, err := queries.GetUserByEmailForPromotion(ctx, trimmed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("user with email %q does not exist", trimmed)
+	}
+	if err != nil {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("lookup user %q: %w", trimmed, err)
+	}
+
+	if !user.EmailVerified {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("user %q is not email-verified", user.Email)
+	}
+
+	promoted, err := queries.PromoteUserToAdmin(ctx, user.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("user %q could not be promoted (not found or unverified)", user.Email)
+	}
+	if err != nil {
+		return db.PromoteUserToAdminRow{}, fmt.Errorf("promote user %q: %w", user.Email, err)
+	}
+	return promoted, nil
 }
