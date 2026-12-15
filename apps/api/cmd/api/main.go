@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	apidb "github.com/umarshahzad-dev/qafia/apps/api/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
@@ -70,6 +71,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		return fmt.Errorf("connect postgres: %w", err)
 	}
 	defer pool.Close()
+
+	if err := apidb.MigrateUp(bootCtx, cfg.DatabaseURL); err != nil {
+		return fmt.Errorf("migrate postgres: %w", err)
+	}
 
 	redisClient, err := platform.NewRedisClient(bootCtx, cfg.RedisURL)
 	if err != nil {
