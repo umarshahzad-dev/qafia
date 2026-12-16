@@ -13,6 +13,7 @@ const FIELD_KEY_ALIASES: Record<string, string> = {
 	selected_languages: "selectedLanguages",
 	age_confirmed: "ageConfirmed",
 	terms_accepted: "termsAccepted",
+	current_password: "currentPassword",
 	new_password: "newPassword",
 };
 

@@ -1,6 +1,8 @@
 import {
 	type ApiClient,
 	type Language,
+	type PrivateUser,
+	type Session,
 	createApiClient,
 	extractApiErrorMessage,
 	normalizeApiBaseUrl,
@@ -12,6 +14,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +50,7 @@ function renderAppAt(
 	initialPath: string,
 	apiClient: ApiClient,
 	prefersDark = false,
+	initialSession?: Session | null,
 ) {
 	mockMatchMedia(prefersDark);
 	const queryClient = new QueryClient({
@@ -60,13 +64,43 @@ function renderAppAt(
 		<AppProviders
 			queryClient={queryClient}
 			apiClient={apiClient}
-			skipInitialRefresh
+			initialSession={initialSession}
+			skipInitialRefresh={initialSession === undefined}
 		>
 			<MemoryRouter initialEntries={[initialPath]}>
 				<AppRoutes />
 			</MemoryRouter>
 		</AppProviders>,
 	);
+}
+
+function makeSession(overrides: Partial<PrivateUser> = {}): Session {
+	return {
+		accessToken: "jwt-access-1",
+		expiresIn: 900,
+		user: {
+			id: "0194f2a8-1b2c-7d3e-8f4a-5b6c7d8e9f01",
+			username: "mir_taqi",
+			displayName: "Mir Taqi",
+			email: "poet@example.com",
+			emailVerified: true,
+			role: "user",
+			theme: "system",
+			interfaceLanguage: "en",
+			primaryLanguage: "en",
+			selectedLanguages: ["en", "ur"],
+			bio: "",
+			location: "",
+			influences: [],
+			avatarUrl: null,
+			coverUrl: null,
+			followersCount: 0,
+			followingCount: 0,
+			poemsCount: 0,
+			createdAt: "2026-12-15T00:00:00Z",
+			...overrides,
+		},
+	};
 }
 
 describe("@qafia/api-client helpers", () => {
@@ -168,21 +202,29 @@ describe("Qafia Web Shell & Routes", () => {
 
 		renderAppAt("/", client);
 
-		const urduNative = await screen.findByText("اردو");
+		const main = screen.getByRole("main");
+		const urduNative = await within(main).findByText("اردو");
 		expect(urduNative.getAttribute("lang")).toBe("ur");
 		expect(urduNative.getAttribute("dir")).toBe("rtl");
 
-		const arabicNative = screen.getByText("العربية");
+		const arabicNative = within(main).getByText("العربية");
 		expect(arabicNative.getAttribute("lang")).toBe("ar");
 		expect(arabicNative.getAttribute("dir")).toBe("rtl");
 
-		const turkishNative = screen.getByText("Türkçe");
+		const turkishNative = within(main).getByText("Türkçe");
 		expect(turkishNative.getAttribute("lang")).toBe("tr");
 		expect(turkishNative.getAttribute("dir")).toBe("ltr");
 
-		const bengaliNative = screen.getByText("বাংলা");
+		const bengaliNative = within(main).getByText("বাংলা");
 		expect(bengaliNative.getAttribute("lang")).toBe("bn");
 		expect(bengaliNative.getAttribute("dir")).toBe("ltr");
+
+		const rightRail = screen.getByLabelText(
+			"Reading preferences and legal links",
+		);
+		const railUrdu = within(rightRail).getByText("اردو").closest("li");
+		expect(railUrdu?.getAttribute("lang")).toBe("ur");
+		expect(railUrdu?.getAttribute("dir")).toBe("rtl");
 	});
 
 	it("renders Empty state message and Refresh button", async () => {
@@ -211,7 +253,9 @@ describe("Qafia Web Shell & Routes", () => {
 		).toBeTruthy();
 
 		fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-		expect(await screen.findByText("اردو")).toBeTruthy();
+		expect(
+			await within(screen.getByRole("main")).findByText("اردو"),
+		).toBeTruthy();
 	});
 
 	it("renders safe Error message and recovers on Retry", async () => {
@@ -250,7 +294,9 @@ describe("Qafia Web Shell & Routes", () => {
 		expect(alert.textContent).not.toContain("{");
 
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-		expect(await screen.findByText("اردو")).toBeTruthy();
+		expect(
+			await within(screen.getByRole("main")).findByText("اردو"),
+		).toBeTruthy();
 	});
 
 	it("switches theme light -> dark -> system, updates html data-theme, and persists qafia:theme", async () => {
@@ -321,5 +367,91 @@ describe("Qafia Web Shell & Routes", () => {
 		expect(
 			screen.getByRole("link", { name: "Return Home" }).getAttribute("href"),
 		).toBe("/");
+	});
+
+	it("renders guest, authenticated user, and admin shell navigation slots", async () => {
+		const client = createApiClient("http://localhost:8080/api/v1", {
+			fetch: vi.fn<typeof fetch>().mockResolvedValue(
+				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				}),
+			),
+		});
+
+		renderAppAt("/", client);
+
+		const primaryNav = screen.getByRole("navigation", {
+			name: "Primary navigation",
+		});
+		expect(
+			within(primaryNav)
+				.getByRole("link", { name: "Home" })
+				.getAttribute("href"),
+		).toBe("/");
+		expect(
+			within(primaryNav)
+				.getByRole("link", { name: "Sign in" })
+				.getAttribute("href"),
+		).toBe("/login");
+		expect(
+			within(primaryNav)
+				.getByRole("link", { name: "Join" })
+				.getAttribute("href"),
+		).toBe("/register");
+		expect(within(primaryNav).getByText("Explore")).toBeTruthy();
+		expect(within(primaryNav).getByText("Write")).toBeTruthy();
+		expect(within(primaryNav).getByText("Notifications")).toBeTruthy();
+		expect(within(primaryNav).queryByText("Admin")).toBeNull();
+
+		const mobileNav = screen.getByRole("navigation", {
+			name: "Mobile navigation",
+		});
+		expect(
+			within(mobileNav)
+				.getByRole("link", { name: "Profile" })
+				.getAttribute("href"),
+		).toBe("/login");
+
+		const rightRail = screen.getByLabelText(
+			"Reading preferences and legal links",
+		);
+		expect(within(rightRail).getByRole("link", { name: "Terms" })).toBeTruthy();
+		expect(
+			within(rightRail).getByRole("link", { name: "Privacy" }),
+		).toBeTruthy();
+		expect(await within(rightRail).findByText("اردو")).toBeTruthy();
+
+		cleanup();
+		renderAppAt("/", client, false, makeSession({ role: "user" }));
+		const authPrimaryNav = screen.getByRole("navigation", {
+			name: "Primary navigation",
+		});
+		expect(
+			within(authPrimaryNav)
+				.getByRole("link", { name: "Profile" })
+				.getAttribute("href"),
+		).toBe("/u/mir_taqi");
+		expect(
+			within(authPrimaryNav)
+				.getByRole("link", { name: "Settings" })
+				.getAttribute("href"),
+		).toBe("/settings");
+		expect(within(authPrimaryNav).queryByText("Admin")).toBeNull();
+		const authMobileNav = screen.getByRole("navigation", {
+			name: "Mobile navigation",
+		});
+		expect(
+			within(authMobileNav)
+				.getByRole("link", { name: "Profile" })
+				.getAttribute("href"),
+		).toBe("/u/mir_taqi");
+
+		cleanup();
+		renderAppAt("/", client, false, makeSession({ role: "admin" }));
+		const adminPrimaryNav = screen.getByRole("navigation", {
+			name: "Primary navigation",
+		});
+		expect(within(adminPrimaryNav).getByText("Admin")).toBeTruthy();
 	});
 });

@@ -1,6 +1,8 @@
 import { extractApiErrorMessage } from "@qafia/api-client";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
+import { useLanguagesQuery } from "../features/auth/AuthPrimitives";
+import { UserAvatar } from "../features/profile/UserAvatar";
 import { useAuth } from "./auth";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
 
@@ -16,18 +18,25 @@ const NEXT_THEME: Record<ThemePreference, ThemePreference> = {
 	dark: "system",
 };
 
+const UPCOMING_LEFT_SLOTS = ["Explore", "Write", "Notifications"] as const;
+const UPCOMING_MOBILE_SLOTS = ["Explore", "Write"] as const;
+
 function navLinkClass({ isActive }: { isActive: boolean }): string {
 	return [
-		"inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+		"inline-flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors",
 		isActive
 			? "bg-subtle text-accent"
 			: "text-muted hover:bg-subtle hover:text-ink",
 	].join(" ");
 }
 
+function disabledNavSlotClass(): string {
+	return "inline-flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted opacity-65";
+}
+
 function mobileNavLinkClass({ isActive }: { isActive: boolean }): string {
 	return [
-		"inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg px-3 py-2 text-xs font-medium transition-colors",
+		"inline-flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
 		isActive
 			? "bg-subtle text-accent"
 			: "text-muted hover:bg-subtle hover:text-ink",
@@ -155,9 +164,36 @@ function UnverifiedEmailBanner() {
 }
 
 export function AppShell() {
+	const apiClient = useApiClient();
 	const { theme, setTheme } = useTheme();
-	const { status, user, logout } = useAuth();
+	const { status, user, updateUser, logout } = useAuth();
+	const { data: languages } = useLanguagesQuery();
 	const nextTheme = NEXT_THEME[theme];
+
+	async function handleThemeSelect(target: ThemePreference) {
+		const previous = theme;
+		setTheme(target);
+		if (status !== "authenticated" || typeof apiClient.PATCH !== "function") {
+			return;
+		}
+		try {
+			const result = await apiClient.PATCH("/api/v1/users/me", {
+				body: { theme: target },
+			});
+			if (result.data?.data) {
+				updateUser(result.data.data);
+				return;
+			}
+			if (result.error !== undefined) {
+				setTheme(previous);
+			}
+		} catch {
+			setTheme(previous);
+		}
+	}
+
+	const profilePath =
+		status === "authenticated" && user ? `/u/${user.username}` : "/login";
 
 	return (
 		<div className="min-h-screen bg-canvas text-ink">
@@ -169,7 +205,7 @@ export function AppShell() {
 					>
 						Qafia
 					</Link>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center justify-end gap-1.5">
 						{status === "loading" ? (
 							<div
 								aria-label="Checking session"
@@ -178,13 +214,30 @@ export function AppShell() {
 							/>
 						) : status === "authenticated" && user ? (
 							<>
-								<span className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-xs font-medium text-ink">
-									@{user.username}
-								</span>
+								<Link
+									to={`/u/${user.username}`}
+									aria-label={`Profile for @${user.username}`}
+									className="inline-flex min-h-11 min-w-11 max-w-[136px] items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+								>
+									<UserAvatar
+										avatarUrl={user.avatarUrl}
+										displayName={user.displayName}
+										username={user.username}
+										sizeClass="h-6 w-6"
+										textClass="text-[10px]"
+									/>
+									<span className="truncate">@{user.username}</span>
+								</Link>
+								<Link
+									to="/settings"
+									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+								>
+									Settings
+								</Link>
 								<button
 									type="button"
 									onClick={() => void logout()}
-									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
+									className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
 								>
 									Sign out
 								</button>
@@ -207,9 +260,9 @@ export function AppShell() {
 						)}
 						<button
 							type="button"
-							onClick={() => setTheme(nextTheme)}
+							onClick={() => void handleThemeSelect(nextTheme)}
 							aria-label={`Switch theme (current: ${theme})`}
-							className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-subtle px-3 text-xs font-medium capitalize text-ink transition-colors hover:border-accent"
+							className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-subtle px-2.5 text-xs font-medium capitalize text-ink transition-colors hover:border-accent"
 						>
 							{theme}
 						</button>
@@ -238,15 +291,51 @@ export function AppShell() {
 							className="flex flex-col gap-1"
 						>
 							<NavLink to="/" end className={navLinkClass}>
-								Home
+								<span>Home</span>
 							</NavLink>
+
+							{UPCOMING_LEFT_SLOTS.map((label) => (
+								<span
+									key={label}
+									aria-disabled="true"
+									className={disabledNavSlotClass()}
+								>
+									<span>{label}</span>
+									<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+										Soon
+									</span>
+								</span>
+							))}
+
+							{status === "authenticated" && user && (
+								<>
+									<NavLink to={`/u/${user.username}`} className={navLinkClass}>
+										<span>Profile</span>
+									</NavLink>
+									<NavLink to="/settings" className={navLinkClass}>
+										<span>Settings</span>
+									</NavLink>
+									{user.role === "admin" && (
+										<span
+											aria-disabled="true"
+											className={disabledNavSlotClass()}
+										>
+											<span>Admin</span>
+											<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+												Soon
+											</span>
+										</span>
+									)}
+								</>
+							)}
+
 							{status === "unauthenticated" && (
 								<>
 									<NavLink to="/login" className={navLinkClass}>
-										Sign in
+										<span>Sign in</span>
 									</NavLink>
 									<NavLink to="/register" className={navLinkClass}>
-										Join
+										<span>Join</span>
 									</NavLink>
 								</>
 							)}
@@ -260,12 +349,24 @@ export function AppShell() {
 							/>
 						) : status === "authenticated" && user ? (
 							<div className="rounded-xl border border-hairline bg-surface p-3.5">
-								<p className="truncate text-sm font-semibold text-ink">
-									{user.displayName}
-								</p>
-								<p className="truncate text-xs text-muted">@{user.username}</p>
+								<div className="flex items-center gap-2.5">
+									<UserAvatar
+										avatarUrl={user.avatarUrl}
+										displayName={user.displayName}
+										username={user.username}
+										sizeClass="h-10 w-10"
+									/>
+									<div className="min-w-0">
+										<p className="truncate text-sm font-semibold text-ink">
+											{user.displayName}
+										</p>
+										<p className="truncate text-xs text-muted">
+											@{user.username}
+										</p>
+									</div>
+								</div>
 								{!user.emailVerified && (
-									<p className="mt-2 inline-flex items-center gap-1 rounded-full border border-warning/30 bg-subtle px-2 py-0.5 text-xs font-medium text-warning">
+									<p className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-warning/30 bg-subtle px-2 py-0.5 text-xs font-medium text-warning">
 										Unverified email
 									</p>
 								)}
@@ -289,7 +390,65 @@ export function AppShell() {
 					aria-label="Reading preferences and legal links"
 					className="hidden lg:block lg:w-[300px] lg:shrink-0"
 				>
-					<div className="sticky top-10 flex flex-col gap-6">
+					<div className="sticky top-10 flex flex-col gap-5">
+						<section className="rounded-xl border border-hairline bg-surface p-4">
+							<div className="flex items-center justify-between gap-2">
+								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+									Quick search
+								</h2>
+								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+									Soon
+								</span>
+							</div>
+							<input
+								id="quick-search-coming-soon"
+								name="quickSearch"
+								type="search"
+								disabled
+								aria-label="Search poems and poets (coming soon)"
+								placeholder="Search poems & poets..."
+								className="mt-3 w-full cursor-not-allowed rounded-lg border border-hairline bg-subtle px-3 py-2 text-xs text-muted placeholder:text-muted opacity-70"
+							/>
+						</section>
+
+						{languages && languages.length > 0 && (
+							<section className="rounded-xl border border-hairline bg-surface p-4">
+								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+									Active languages
+								</h2>
+								<ul className="mt-3 flex flex-wrap gap-1.5">
+									{languages.map((lang) => (
+										<li
+											key={lang.code}
+											lang={lang.code}
+											dir={lang.direction}
+											className="bidi-plaintext inline-flex items-center gap-1.5 rounded-full border border-hairline bg-subtle px-2.5 py-1 text-xs text-ink"
+										>
+											<span className="font-medium">{lang.nativeName}</span>
+											<span className="font-mono text-[10px] uppercase text-muted">
+												{lang.code}
+											</span>
+										</li>
+									))}
+								</ul>
+							</section>
+						)}
+
+						<section className="rounded-xl border border-hairline bg-surface p-4">
+							<div className="flex items-center justify-between gap-2">
+								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+									Trending &amp; Writers
+								</h2>
+								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+									Soon
+								</span>
+							</div>
+							<p className="mt-2 text-xs leading-relaxed text-muted">
+								24h trending hashtags and suggested multilingual poets will
+								appear here once poem feeds launch.
+							</p>
+						</section>
+
 						<section className="rounded-xl border border-hairline bg-surface p-4">
 							<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
 								Appearance
@@ -304,7 +463,7 @@ export function AppShell() {
 										<button
 											key={option.value}
 											type="button"
-											onClick={() => setTheme(option.value)}
+											onClick={() => void handleThemeSelect(option.value)}
 											aria-pressed={active}
 											className={[
 												"rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -345,16 +504,23 @@ export function AppShell() {
 
 			<nav
 				aria-label="Mobile navigation"
-				className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-hairline bg-surface/95 px-3 py-1.5 backdrop-blur lg:hidden"
+				className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-1 border-t border-hairline bg-surface/95 px-2 py-1.5 backdrop-blur lg:hidden"
 			>
 				<NavLink to="/" end className={mobileNavLinkClass}>
-					Home
+					<span>Home</span>
 				</NavLink>
-				<NavLink to="/terms" className={mobileNavLinkClass}>
-					Terms
-				</NavLink>
-				<NavLink to="/privacy" className={mobileNavLinkClass}>
-					Privacy
+				{UPCOMING_MOBILE_SLOTS.map((label) => (
+					<span
+						key={label}
+						aria-disabled="true"
+						className="inline-flex min-h-11 min-w-11 flex-1 cursor-not-allowed flex-col items-center justify-center rounded-lg px-2 py-1 text-xs font-medium text-muted opacity-65"
+					>
+						<span>{label}</span>
+						<span className="text-[10px] uppercase tracking-wide">Soon</span>
+					</span>
+				))}
+				<NavLink to={profilePath} className={mobileNavLinkClass}>
+					<span>Profile</span>
 				</NavLink>
 			</nav>
 		</div>

@@ -53,7 +53,7 @@ declare global {
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 let gsiLoadPromise: Promise<void> | null = null;
 
-function loadGsiScript(): Promise<void> {
+export function loadGsiScript(): Promise<void> {
 	if (typeof window === "undefined") {
 		return Promise.resolve();
 	}

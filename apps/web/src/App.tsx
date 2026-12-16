@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router";
+import { RequireAuth } from "./app/auth";
 import { AppProviders } from "./app/providers";
 import { AppShell } from "./app/shell";
 import { LoginPage, RegisterPage } from "./features/auth/AuthEntryPages";
@@ -13,6 +14,8 @@ import {
 	PrivacyPage,
 	TermsPage,
 } from "./features/legal/LegalPages";
+import { ProfilePage } from "./features/profile/ProfilePage";
+import { SettingsPage } from "./features/settings/SettingsPage";
 
 export function AppRoutes() {
 	return (
@@ -24,6 +27,15 @@ export function AppRoutes() {
 				<Route path="/forgot-password" element={<ForgotPasswordPage />} />
 				<Route path="/reset-password" element={<ResetPasswordPage />} />
 				<Route path="/verify-email" element={<VerifyEmailPage />} />
+				<Route path="/u/:username" element={<ProfilePage />} />
+				<Route
+					path="/settings"
+					element={
+						<RequireAuth>
+							<SettingsPage />
+						</RequireAuth>
+					}
+				/>
 				<Route path="/terms" element={<TermsPage />} />
 				<Route path="/privacy" element={<PrivacyPage />} />
 				<Route path="*" element={<NotFoundPage />} />

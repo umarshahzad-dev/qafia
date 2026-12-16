@@ -17,6 +17,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { Navigate, useLocation } from "react-router";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
 
 export const CSRF_HEADER_NAME = "X-Requested-With";
@@ -28,7 +29,10 @@ export interface AuthContextValue {
 	status: AuthStatus;
 	user: PrivateUser | null;
 	accessToken: string | null;
+	accountDeleted: boolean;
 	setSession: (session: Session) => void;
+	updateUser: (nextUser: PrivateUser) => void;
+	clearLocalSession: () => void;
 	refreshSession: () => Promise<Session | null>;
 	refreshUser: () => Promise<PrivateUser | null>;
 	logout: () => Promise<void>;
@@ -97,6 +101,7 @@ export function AuthProvider({
 	const [accessToken, setAccessToken] = useState<string | null>(
 		() => initialSession?.accessToken ?? null,
 	);
+	const [accountDeleted, setAccountDeleted] = useState(false);
 
 	const accessTokenRef = useRef<string | null>(
 		initialSession?.accessToken ?? null,
@@ -114,6 +119,7 @@ export function AuthProvider({
 		(session: Session) => {
 			accessTokenRef.current = session.accessToken;
 			if (mountedRef.current) {
+				setAccountDeleted(false);
 				setAccessToken(session.accessToken);
 				setUser(session.user);
 				setStatus("authenticated");
@@ -133,6 +139,27 @@ export function AuthProvider({
 			setStatus("unauthenticated");
 		}
 	}, []);
+
+	const updateUser = useCallback(
+		(nextUser: PrivateUser) => {
+			if (mountedRef.current) {
+				setUser(nextUser);
+				setStatus("authenticated");
+				if (isThemePreference(nextUser.theme)) {
+					setTheme(nextUser.theme);
+				}
+			}
+		},
+		[setTheme],
+	);
+
+	const clearLocalSession = useCallback(() => {
+		if (mountedRef.current) {
+			setAccountDeleted(true);
+		}
+		clearSession();
+		queryClient.clear();
+	}, [clearSession, queryClient]);
 
 	const refreshSession = useCallback((): Promise<Session | null> => {
 		const existing = inFlightRefreshes.get(apiClient);
@@ -304,7 +331,10 @@ export function AuthProvider({
 			status,
 			user,
 			accessToken,
+			accountDeleted,
 			setSession: applySession,
+			updateUser,
+			clearLocalSession,
 			refreshSession,
 			refreshUser,
 			logout,
@@ -313,7 +343,10 @@ export function AuthProvider({
 			status,
 			user,
 			accessToken,
+			accountDeleted,
 			applySession,
+			updateUser,
+			clearLocalSession,
 			refreshSession,
 			refreshUser,
 			logout,
@@ -329,4 +362,35 @@ export function useAuth(): AuthContextValue {
 		throw new Error("useAuth must be used within AuthProvider");
 	}
 	return ctx;
+}
+
+export function RequireAuth({ children }: { children: ReactNode }) {
+	const { status, accountDeleted } = useAuth();
+	const location = useLocation();
+
+	if (status === "loading") {
+		return (
+			<section
+				aria-busy="true"
+				aria-label="Checking session"
+				className="space-y-4 rounded-xl border border-hairline bg-surface p-6"
+			>
+				<div className="h-5 w-32 animate-pulse rounded bg-subtle" />
+				<div className="h-8 w-56 animate-pulse rounded bg-subtle" />
+				<div className="h-24 animate-pulse rounded-xl bg-subtle" />
+			</section>
+		);
+	}
+
+	if (status !== "authenticated") {
+		if (accountDeleted) {
+			return <Navigate to="/" replace />;
+		}
+		const target = `${location.pathname}${location.search}`;
+		return (
+			<Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />
+		);
+	}
+
+	return <>{children}</>;
 }
