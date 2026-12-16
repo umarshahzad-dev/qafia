@@ -12,7 +12,9 @@ import {
 	useId,
 	useState,
 } from "react";
+import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
+import { poemDirection, poemTitleFontClass } from "../../shared/poetry";
 import { FieldError, FormAlert, mapFieldErrors } from "../auth/AuthPrimitives";
 
 function ModalFrame({
@@ -78,6 +80,7 @@ export function AddPoemModal({
 	onClose: () => void;
 }) {
 	const apiClient = useApiClient();
+	const { user } = useAuth();
 	const [manualPoemId, setManualPoemId] = useState("");
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [manualFieldError, setManualFieldError] = useState<string | undefined>(
@@ -94,7 +97,7 @@ export function AddPoemModal({
 		isError,
 		refetch,
 	} = useQuery<Poem[], unknown>({
-		queryKey: ["my-published-poems-picker"],
+		queryKey: ["my-published-poems-picker", user?.id ?? "guest"],
 		queryFn: async () => {
 			const result = await apiClient.GET("/api/v1/poems/mine", {
 				params: {
@@ -210,12 +213,8 @@ export function AddPoemModal({
 										<div className="min-w-0">
 											<p
 												lang={poem.language}
-												dir={
-													poem.language === "ur" || poem.language === "ar"
-														? "rtl"
-														: "ltr"
-												}
-												className="bidi-plaintext truncate text-sm font-medium text-ink"
+												dir={poemDirection(poem.language)}
+												className={`bidi-plaintext ${poemTitleFontClass(poem.language)} truncate text-sm font-medium text-ink`}
 											>
 												{poem.title}
 											</p>

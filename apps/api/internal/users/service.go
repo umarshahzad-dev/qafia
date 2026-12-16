@@ -749,7 +749,9 @@ func (s *Service) ConfirmMedia(ctx context.Context, actorID, mediaID uuid.UUID) 
 }
 
 // CleanupOrphanMedia deletes S3 objects and DB rows for expired pending (> 1h) and soft-deleted
-// media_assets in bounded batches. DB rows are hard-deleted only when S3 deletion succeeds (or returns 404/NoSuchKey).
+// media_assets in bounded batches. Stale pending rows are atomically claimed (status='deleted') before
+// S3 deletion, and DB rows are hard-deleted only when S3 deletion succeeds (or returns 404/NoSuchKey)
+// and status remains 'deleted'.
 func (s *Service) CleanupOrphanMedia(ctx context.Context) (int, error) {
 	if s.queries == nil {
 		return 0, errors.New("queries not configured")
@@ -760,38 +762,79 @@ func (s *Service) CleanupOrphanMedia(ctx context.Context) (int, error) {
 
 	cutoff := s.now().UTC().Add(-orphanPendingMaxAge)
 	totalCleaned := 0
+	batchesUsed := 0
 
-	for batch := 0; batch < orphanCleanupMaxBatches; batch++ {
-		rows, err := s.queries.ListOrphanMediaAssets(ctx, db.ListOrphanMediaAssetsParams{
-			CreatedAt: cutoff,
-			Limit:     orphanCleanupBatchSize,
+	deleteBatch := func(rows []orphanMediaTarget) (int, error) {
+		deletedIDs := make([]uuid.UUID, 0, len(rows))
+		var errs []error
+		for _, row := range rows {
+			if delErr := s.s3.DeleteObject(ctx, row.storageKey); delErr != nil && !platform.IsS3NotFound(delErr) {
+				errs = append(errs, fmt.Errorf("delete orphan s3 key %q: %w", row.storageKey, delErr))
+				continue
+			}
+			deletedIDs = append(deletedIDs, row.id)
+		}
+
+		cleaned := 0
+		if len(deletedIDs) > 0 {
+			if err := s.queries.DeleteMediaAssetsByIDs(ctx, deletedIDs); err != nil {
+				return 0, fmt.Errorf("delete orphan media rows: %w", err)
+			}
+			cleaned = len(deletedIDs)
+		}
+		if len(errs) > 0 {
+			return cleaned, errors.Join(errs...)
+		}
+		return cleaned, nil
+	}
+
+	// Phase 1: atomically claim stale pending rows (hits idx_media_assets_pending_cleanup).
+	for batchesUsed < orphanCleanupMaxBatches {
+		rows, err := s.queries.ClaimStalePendingMediaAssets(ctx, db.ClaimStalePendingMediaAssetsParams{
+			Cutoff:     cutoff,
+			BatchLimit: orphanCleanupBatchSize,
 		})
 		if err != nil {
-			return totalCleaned, fmt.Errorf("list orphan media assets: %w", err)
+			return totalCleaned, fmt.Errorf("claim stale pending media assets: %w", err)
 		}
 		if len(rows) == 0 {
 			break
 		}
+		batchesUsed++
 
-		deletedIDs := make([]uuid.UUID, 0, len(rows))
-		var errs []error
-		for _, row := range rows {
-			if delErr := s.s3.DeleteObject(ctx, row.StorageKey); delErr != nil && !platform.IsS3NotFound(delErr) {
-				errs = append(errs, fmt.Errorf("delete orphan s3 key %q: %w", row.StorageKey, delErr))
-				continue
-			}
-			deletedIDs = append(deletedIDs, row.ID)
+		targets := make([]orphanMediaTarget, 0, len(rows))
+		for _, r := range rows {
+			targets = append(targets, orphanMediaTarget{id: r.ID, storageKey: r.StorageKey})
 		}
-
-		if len(deletedIDs) > 0 {
-			if err := s.queries.DeleteMediaAssetsByIDs(ctx, deletedIDs); err != nil {
-				return totalCleaned, fmt.Errorf("delete orphan media rows: %w", err)
-			}
-			totalCleaned += len(deletedIDs)
+		cleaned, err := deleteBatch(targets)
+		totalCleaned += cleaned
+		if err != nil {
+			return totalCleaned, err
 		}
+		if len(rows) < orphanCleanupBatchSize {
+			break
+		}
+	}
 
-		if len(errs) > 0 {
-			return totalCleaned, errors.Join(errs...)
+	// Phase 2: drain already-deleted rows (hits idx_media_assets_deleted_cleanup).
+	for batchesUsed < orphanCleanupMaxBatches {
+		rows, err := s.queries.ListDeletedMediaAssets(ctx, orphanCleanupBatchSize)
+		if err != nil {
+			return totalCleaned, fmt.Errorf("list deleted media assets: %w", err)
+		}
+		if len(rows) == 0 {
+			break
+		}
+		batchesUsed++
+
+		targets := make([]orphanMediaTarget, 0, len(rows))
+		for _, r := range rows {
+			targets = append(targets, orphanMediaTarget{id: r.ID, storageKey: r.StorageKey})
+		}
+		cleaned, err := deleteBatch(targets)
+		totalCleaned += cleaned
+		if err != nil {
+			return totalCleaned, err
 		}
 		if len(rows) < orphanCleanupBatchSize {
 			break
@@ -801,11 +844,16 @@ func (s *Service) CleanupOrphanMedia(ctx context.Context) (int, error) {
 	return totalCleaned, nil
 }
 
+type orphanMediaTarget struct {
+	id         uuid.UUID
+	storageKey string
+}
+
 func (s *Service) optionalMediaURL(storageKey string) *string {
-	if strings.TrimSpace(storageKey) == "" {
+	u := auth.BuildMediaURL(s.s3PublicBaseURL, storageKey)
+	if u == "" {
 		return nil
 	}
-	u := auth.BuildMediaURL(s.s3PublicBaseURL, storageKey)
 	return &u
 }
 

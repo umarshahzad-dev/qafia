@@ -72,7 +72,8 @@ export function ShareCardModal({ poem, onClose }: ShareCardModalProps) {
 				return;
 			}
 			setRenderError(null);
-			await waitForPoemFonts(poem.language);
+			const sampleText = `${poem.title} ${excerptLines.join(" ")}`.trim();
+			await waitForPoemFonts(poem.language, sampleText);
 			if (cancelled) {
 				return;
 			}
@@ -140,7 +141,8 @@ export function ShareCardModal({ poem, onClose }: ShareCardModalProps) {
 		setExporting(true);
 		setRenderError(null);
 		try {
-			await waitForPoemFonts(poem.language);
+			const sampleText = `${poem.title} ${excerptLines.join(" ")}`.trim();
+			await waitForPoemFonts(poem.language, sampleText);
 			renderPoemCardToCanvas(canvas, {
 				title: poem.title,
 				lines: excerptLines,
@@ -166,7 +168,9 @@ export function ShareCardModal({ poem, onClose }: ShareCardModalProps) {
 				link.click();
 				link.remove();
 			} finally {
-				URL.revokeObjectURL(url);
+				window.setTimeout(() => {
+					URL.revokeObjectURL(url);
+				}, 1000);
 			}
 		} catch (err) {
 			setRenderError(

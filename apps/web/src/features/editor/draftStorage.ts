@@ -10,17 +10,28 @@ export interface DraftBackup {
 	savedAt: string;
 }
 
-export function draftStorageKey(poemId?: string): string {
+const DRAFT_KEY_PREFIX = "qafia:draft:";
+
+export function draftStorageKey(
+	userId: string | undefined,
+	poemId?: string,
+): string {
+	const uid = userId?.trim() || "anon";
 	const trimmed = poemId?.trim();
-	return trimmed ? `qafia:draft:${trimmed}` : "qafia:draft:new";
+	return trimmed
+		? `${DRAFT_KEY_PREFIX}${uid}:${trimmed}`
+		: `${DRAFT_KEY_PREFIX}${uid}:new`;
 }
 
-export function readDraftBackup(poemId?: string): DraftBackup | null {
-	if (typeof window === "undefined") {
+export function readDraftBackup(
+	userId: string | undefined,
+	poemId?: string,
+): DraftBackup | null {
+	if (typeof window === "undefined" || !userId?.trim()) {
 		return null;
 	}
 	try {
-		const raw = window.sessionStorage.getItem(draftStorageKey(poemId));
+		const raw = window.sessionStorage.getItem(draftStorageKey(userId, poemId));
 		if (!raw) {
 			return null;
 		}
@@ -58,10 +69,11 @@ export function readDraftBackup(poemId?: string): DraftBackup | null {
 }
 
 export function writeDraftBackup(
+	userId: string | undefined,
 	poemId: string | undefined,
 	backup: Omit<DraftBackup, "savedAt">,
 ): void {
-	if (typeof window === "undefined") {
+	if (typeof window === "undefined" || !userId?.trim()) {
 		return;
 	}
 	try {
@@ -70,7 +82,7 @@ export function writeDraftBackup(
 			savedAt: new Date().toISOString(),
 		};
 		window.sessionStorage.setItem(
-			draftStorageKey(poemId),
+			draftStorageKey(userId, poemId),
 			JSON.stringify(payload),
 		);
 	} catch {
@@ -78,12 +90,38 @@ export function writeDraftBackup(
 	}
 }
 
-export function clearDraftBackup(poemId?: string): void {
+export function clearDraftBackup(
+	userId: string | undefined,
+	poemId?: string,
+): void {
+	if (typeof window === "undefined" || !userId?.trim()) {
+		return;
+	}
+	try {
+		window.sessionStorage.removeItem(draftStorageKey(userId, poemId));
+	} catch {
+		// Ignore unavailable sessionStorage.
+	}
+}
+
+export function purgeAllDraftBackups(userId?: string): void {
 	if (typeof window === "undefined") {
 		return;
 	}
 	try {
-		window.sessionStorage.removeItem(draftStorageKey(poemId));
+		const prefix = userId?.trim()
+			? `${DRAFT_KEY_PREFIX}${userId.trim()}:`
+			: DRAFT_KEY_PREFIX;
+		const keysToRemove: string[] = [];
+		for (let i = 0; i < window.sessionStorage.length; i++) {
+			const key = window.sessionStorage.key(i);
+			if (key?.startsWith(prefix)) {
+				keysToRemove.push(key);
+			}
+		}
+		for (const key of keysToRemove) {
+			window.sessionStorage.removeItem(key);
+		}
 	} catch {
 		// Ignore unavailable sessionStorage.
 	}

@@ -13,10 +13,12 @@ import {
 	formatPoemDate,
 	poemDirection,
 	poemFontClass,
+	poemTitleFontClass,
 	splitPoemStanzas,
 	withStableKeys,
 } from "../../shared/poetry";
 import { FormAlert } from "../auth/AuthPrimitives";
+import { clearDraftBackup } from "../editor/draftStorage";
 import { UserAvatar } from "../profile/UserAvatar";
 import { ProsodyPanel } from "./ProsodyPanel";
 import { ShareCardModal } from "./ShareCardModal";
@@ -375,6 +377,7 @@ export function PoemReaderPage() {
 				);
 				return;
 			}
+			clearDraftBackup(user?.id, poem.id);
 			await invalidatePoemCaches(poem.author.username);
 			setShowDeleteModal(false);
 			navigate(`/u/${poem.author.username}`);
@@ -437,7 +440,7 @@ export function PoemReaderPage() {
 				<h1
 					lang={poem.language}
 					dir={dir}
-					className="bidi-plaintext mt-6 font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
+					className={`bidi-plaintext ${poemTitleFontClass(poem.language)} mt-6 text-2xl font-semibold tracking-tight text-ink sm:text-3xl`}
 				>
 					{poem.title}
 				</h1>

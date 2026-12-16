@@ -8,7 +8,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
-import { formatPoemDate, poemDirection } from "../../shared/poetry";
+import {
+	formatPoemDate,
+	poemDirection,
+	poemTitleFontClass,
+} from "../../shared/poetry";
 
 type PoemStatusFilter = "draft" | "published" | "archived";
 
@@ -198,7 +202,7 @@ export function DraftsDrawer({ activePoemId }: DraftsDrawerProps) {
 												<p
 													lang={poem.language}
 													dir={dir}
-													className="bidi-plaintext truncate font-display text-sm font-semibold text-ink"
+													className={`bidi-plaintext ${poemTitleFontClass(poem.language)} truncate text-sm font-semibold text-ink`}
 												>
 													{poem.title}
 												</p>

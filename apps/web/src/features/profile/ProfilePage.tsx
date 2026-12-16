@@ -9,6 +9,7 @@ import { useId, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
+import { poemDirection } from "../../shared/poetry";
 import { useLanguagesQuery } from "../auth/AuthPrimitives";
 import { ProfileCollectionsTab } from "../collections/ProfileCollectionsTab";
 import { ProfilePoemsTab } from "./ProfilePoemsTab";
@@ -21,12 +22,6 @@ class ProfileNotFoundError extends Error {
 		super("Poet not found.");
 		this.name = "ProfileNotFoundError";
 	}
-}
-
-const RTL_LANG_CODES = new Set(["ur", "ar", "fa", "he"]);
-
-function fallbackDirection(code: string): "ltr" | "rtl" {
-	return RTL_LANG_CODES.has(code.toLowerCase()) ? "rtl" : "ltr";
 }
 
 function formatJoinedMonthYear(iso: string): string {
@@ -65,7 +60,7 @@ export function ProfilePage() {
 		isFetching,
 		refetch,
 	} = useQuery<PublicProfile, unknown>({
-		queryKey: ["profile", normalizedUsername],
+		queryKey: ["profile", normalizedUsername, user?.id ?? "guest"],
 		enabled: normalizedUsername.length > 0,
 		queryFn: async () => {
 			const result = await apiClient.GET("/api/v1/users/{username}", {
@@ -247,7 +242,7 @@ export function ProfilePage() {
 					</div>
 
 					<header className="mt-4">
-						<h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+						<h1 className="bidi-plaintext font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
 							{profile.displayName}
 						</h1>
 						<p className="mt-0.5 text-sm text-muted">@{profile.username}</p>
@@ -311,7 +306,7 @@ export function ProfilePage() {
 										>
 											<span
 												lang={code}
-												dir={lang?.direction ?? fallbackDirection(code)}
+												dir={lang?.direction ?? poemDirection(code)}
 												className="bidi-plaintext font-medium"
 											>
 												{lang ? `${lang.name} (${lang.nativeName})` : code}

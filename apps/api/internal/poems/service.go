@@ -873,18 +873,24 @@ func (s *Service) DeletePoem(ctx context.Context, actorID, poemID uuid.UUID) *pl
 		return errResp
 	}
 
-	if err := qtx.DecrementCollectionsPoemsCountForPoem(ctx, poem.ID); err != nil {
-		return platform.Internal(fmt.Errorf("decrement collection poems_count: %w", err))
-	}
-
-	if err := qtx.DeletePoemByID(ctx, poem.ID); err != nil {
-		return platform.Internal(fmt.Errorf("delete poem %s: %w", poem.ID, err))
-	}
-
 	if poem.Status == StatusPublished && !poem.IsHidden {
 		if err := qtx.DecrementUserPoemsCount(ctx, actorID); err != nil {
 			return platform.Internal(fmt.Errorf("decrement user poems_count on delete: %w", err))
 		}
+	}
+
+	removedCollectionIDs, err := qtx.DeleteCollectionPoemsByPoemID(ctx, poem.ID)
+	if err != nil {
+		return platform.Internal(fmt.Errorf("delete collection_poems for poem %s: %w", poem.ID, err))
+	}
+	if len(removedCollectionIDs) > 0 {
+		if err := qtx.DecrementCollectionsPoemsCountByIDs(ctx, removedCollectionIDs); err != nil {
+			return platform.Internal(fmt.Errorf("decrement collection poems_count: %w", err))
+		}
+	}
+
+	if err := qtx.DeletePoemByID(ctx, poem.ID); err != nil {
+		return platform.Internal(fmt.Errorf("delete poem %s: %w", poem.ID, err))
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -1348,12 +1354,11 @@ func (s *Service) detailRowToDTO(row db.GetPoemDetailByIDRow, tags []string) Poe
 }
 
 func (s *Service) optionalMediaURL(storageKey string) *string {
-	key := strings.TrimLeft(strings.TrimSpace(storageKey), "/")
-	if key == "" || s.s3PublicBaseURL == "" {
+	u := auth.BuildMediaURL(s.s3PublicBaseURL, storageKey)
+	if u == "" {
 		return nil
 	}
-	full := s.s3PublicBaseURL + "/" + key
-	return &full
+	return &u
 }
 
 func lockAndCheckOwner(ctx context.Context, qtx *db.Queries, actorID, poemID uuid.UUID) (db.Poem, *platform.ErrorResponse) {
@@ -1367,6 +1372,13 @@ func lockAndCheckOwner(ctx context.Context, qtx *db.Queries, actorID, poemID uui
 	if poem.AuthorID != actorID {
 		if poem.Status != StatusPublished || poem.IsHidden {
 			return db.Poem{}, platform.NotFound(platform.CodeNotFound, "Poem not found.")
+		}
+		author, authorErr := qtx.GetUserByID(ctx, poem.AuthorID)
+		if errors.Is(authorErr, pgx.ErrNoRows) || (authorErr == nil && author.Status != "active") {
+			return db.Poem{}, platform.NotFound(platform.CodeNotFound, "Poem not found.")
+		}
+		if authorErr != nil {
+			return db.Poem{}, platform.Internal(fmt.Errorf("lookup poem author %s: %w", poem.AuthorID, authorErr))
 		}
 		blocked, blockErr := qtx.IsBlockedBetween(ctx, db.IsBlockedBetweenParams{
 			BlockerID: actorID,
@@ -1394,17 +1406,26 @@ func syncPoemHashtags(ctx context.Context, qtx *db.Queries, poemID uuid.UUID, ta
 		if err != nil {
 			return err
 		}
-		row, err := qtx.UpsertHashtag(ctx, db.UpsertHashtagParams{
+		var hashtagID uuid.UUID
+		inserted, err := qtx.UpsertHashtag(ctx, db.UpsertHashtagParams{
 			ID:            tagID,
 			NormalizedTag: tag.NormalizedTag,
 			DisplayTag:    tag.DisplayTag,
 		})
-		if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, lookupErr := qtx.GetHashtagByNormalizedTag(ctx, tag.NormalizedTag)
+			if lookupErr != nil {
+				return lookupErr
+			}
+			hashtagID = existing.ID
+		} else if err != nil {
 			return err
+		} else {
+			hashtagID = inserted.ID
 		}
 		if err := qtx.InsertPoemHashtag(ctx, db.InsertPoemHashtagParams{
 			PoemID:    poemID,
-			HashtagID: row.ID,
+			HashtagID: hashtagID,
 		}); err != nil {
 			return err
 		}

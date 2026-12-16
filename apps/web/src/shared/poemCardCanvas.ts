@@ -2,6 +2,7 @@ import {
 	poemCanvasFontFamily,
 	poemDirection,
 	poemLineHeightRatio,
+	poemTitleLineHeightRatio,
 } from "./poetry";
 
 export type ShareCardAspect = "portrait" | "landscape";
@@ -60,7 +61,10 @@ export interface RenderPoemCardOptions {
 	directionOverride?: "rtl" | "ltr";
 }
 
-export async function waitForPoemFonts(language: string): Promise<void> {
+export async function waitForPoemFonts(
+	language: string,
+	sampleText?: string,
+): Promise<void> {
 	if (typeof document === "undefined" || !("fonts" in document)) {
 		return;
 	}
@@ -70,13 +74,22 @@ export async function waitForPoemFonts(language: string): Promise<void> {
 	}
 	const scriptFont = poemCanvasFontFamily(language);
 	const targets = [
-		'600 40px "Playfair Display"',
+		'600 42px "Playfair Display"',
+		'600 24px "Manrope"',
 		'400 24px "Manrope"',
+		`600 42px ${scriptFont}`,
 		`400 32px ${scriptFont}`,
 	];
+	const trimmedSample = sampleText?.trim();
 	try {
 		if (typeof fontSet.load === "function") {
-			await Promise.allSettled(targets.map((spec) => fontSet.load(spec)));
+			await Promise.allSettled(
+				targets.map((spec) =>
+					trimmedSample
+						? fontSet.load(spec, trimmedSample)
+						: fontSet.load(spec),
+				),
+			);
 		}
 		await fontSet.ready;
 	} catch {
@@ -218,7 +231,14 @@ export function renderPoemCardToCanvas(
 	// Title
 	const titleFontSize = options.aspect === "portrait" ? 42 : 30;
 	const scriptFallback = poemCanvasFontFamily(options.language);
-	ctx.font = `600 ${titleFontSize}px "Playfair Display", ${scriptFallback}`;
+	const normalizedLang = options.language.trim().toLowerCase();
+	const isNonLatinTitle =
+		normalizedLang === "ur" ||
+		normalizedLang === "ar" ||
+		normalizedLang === "bn";
+	ctx.font = isNonLatinTitle
+		? `600 ${titleFontSize}px ${scriptFallback}`
+		: `600 ${titleFontSize}px "Playfair Display", ${scriptFallback}`;
 	ctx.fillStyle = palette.ink;
 
 	const wrappedTitle = wrapLine(
@@ -226,7 +246,9 @@ export function renderPoemCardToCanvas(
 		options.title.trim() || "Untitled",
 		contentW,
 	).slice(0, 2);
-	const titleLineHeight = Math.round(titleFontSize * 1.3);
+	const titleLineHeight = Math.round(
+		titleFontSize * poemTitleLineHeightRatio(options.language),
+	);
 	let cursorY = cardY + innerPadY;
 	for (const titleLine of wrappedTitle) {
 		ctx.fillText(titleLine, textAnchorX, cursorY, contentW);

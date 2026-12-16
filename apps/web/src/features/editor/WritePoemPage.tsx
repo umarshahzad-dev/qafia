@@ -16,6 +16,7 @@ import {
 	SUPPORTED_POEM_LANGUAGES,
 	poemDirection,
 	poemFontClass,
+	poemTitleFontClass,
 } from "../../shared/poetry";
 import {
 	FieldError,
@@ -188,9 +189,11 @@ export function WritePoemPage() {
 	>(undefined);
 
 	// Hydrate state when entering /write or /write/:poemId
+	const targetHydrationKey = `${user?.id ?? "guest"}:${isEditMode ? (activePoemId ?? "") : "new"}`;
+
 	useEffect(() => {
 		if (!isEditMode) {
-			if (hydratedKey === "new") {
+			if (hydratedKey === targetHydrationKey) {
 				return;
 			}
 			setTitle(initialNewBaseline.title);
@@ -206,20 +209,20 @@ export function WritePoemPage() {
 			setFormError(null);
 			setFormSuccess(null);
 			setFieldErrors({});
-			const backup = readDraftBackup(undefined);
+			const backup = readDraftBackup(user?.id, undefined);
 			if (backup && draftDiffersFromSnapshot(backup, initialNewBaseline)) {
 				setPendingRestore(backup);
 			} else {
 				setPendingRestore(null);
 			}
-			setHydratedKey("new");
+			setHydratedKey(targetHydrationKey);
 			return;
 		}
 
 		if (!existingPoem || !activePoemId) {
 			return;
 		}
-		if (hydratedKey === activePoemId) {
+		if (hydratedKey === targetHydrationKey) {
 			return;
 		}
 		const loadedBaseline: EditorSnapshot = {
@@ -242,14 +245,22 @@ export function WritePoemPage() {
 		setFormError(null);
 		setFormSuccess(null);
 		setFieldErrors({});
-		const backup = readDraftBackup(activePoemId);
+		const backup = readDraftBackup(user?.id, activePoemId);
 		if (backup && draftDiffersFromSnapshot(backup, loadedBaseline)) {
 			setPendingRestore(backup);
 		} else {
 			setPendingRestore(null);
 		}
-		setHydratedKey(activePoemId);
-	}, [isEditMode, activePoemId, existingPoem, hydratedKey, initialNewBaseline]);
+		setHydratedKey(targetHydrationKey);
+	}, [
+		isEditMode,
+		activePoemId,
+		existingPoem,
+		hydratedKey,
+		targetHydrationKey,
+		user?.id,
+		initialNewBaseline,
+	]);
 
 	const baseline: EditorSnapshot = useMemo(() => {
 		if (isEditMode && existingPoem) {
@@ -265,10 +276,7 @@ export function WritePoemPage() {
 	}, [isEditMode, existingPoem, initialNewBaseline]);
 
 	const isDirty = useMemo(() => {
-		if (isEditMode && hydratedKey !== activePoemId) {
-			return false;
-		}
-		if (!isEditMode && hydratedKey !== "new") {
+		if (hydratedKey !== targetHydrationKey) {
 			return false;
 		}
 		return (
@@ -279,9 +287,8 @@ export function WritePoemPage() {
 			hashtags.join(",") !== baseline.hashtags.join(",")
 		);
 	}, [
-		isEditMode,
 		hydratedKey,
-		activePoemId,
+		targetHydrationKey,
 		title,
 		content,
 		language,
@@ -296,7 +303,7 @@ export function WritePoemPage() {
 			return;
 		}
 		if (isDirty) {
-			writeDraftBackup(activePoemId, {
+			writeDraftBackup(user?.id, activePoemId, {
 				title,
 				content,
 				language,
@@ -308,6 +315,7 @@ export function WritePoemPage() {
 	}, [
 		hydratedKey,
 		isDirty,
+		user?.id,
 		activePoemId,
 		title,
 		content,
@@ -517,6 +525,7 @@ export function WritePoemPage() {
 	const defaultDir = poemDirection(language);
 	const effectiveDir = dirOverride ?? defaultDir;
 	const fontClass = poemFontClass(language);
+	const titleFontClass = poemTitleFontClass(language);
 	const titleCharCount = Array.from(title.trim()).length;
 	const contentCharCount = Array.from(content).length;
 	const isVerified = Boolean(user?.emailVerified);
@@ -549,13 +558,16 @@ export function WritePoemPage() {
 		});
 	}
 
-	function commitHashtagTokens(rawChunk: string): string[] {
+	function commitHashtagTokens(rawChunk: string): {
+		tags: string[];
+		error?: string;
+	} {
 		const parts = rawChunk
 			.split(",")
 			.map((p) => p.trim())
 			.filter(Boolean);
 		if (parts.length === 0) {
-			return hashtags;
+			return { tags: hashtags };
 		}
 		const next = [...hashtags];
 		let nextErr: string | undefined;
@@ -578,7 +590,7 @@ export function WritePoemPage() {
 		if (!nextErr) {
 			setHashtagInput("");
 		}
-		return next;
+		return { tags: next, error: nextErr };
 	}
 
 	function handleHashtagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -610,7 +622,7 @@ export function WritePoemPage() {
 	}
 
 	function handleDiscardBackup() {
-		clearDraftBackup(activePoemId);
+		clearDraftBackup(user?.id, activePoemId);
 		setPendingRestore(null);
 	}
 
@@ -625,9 +637,18 @@ export function WritePoemPage() {
 			return;
 		}
 
-		const finalTags = hashtagInput.trim()
-			? commitHashtagTokens(hashtagInput)
-			: hashtags;
+		let finalTags = hashtags;
+		if (hashtagInput.trim()) {
+			const committed = commitHashtagTokens(hashtagInput);
+			finalTags = committed.tags;
+			if (committed.error) {
+				setFormError("Please fix the highlighted fields.");
+				return;
+			}
+		} else if (hashtagClientError) {
+			setFormError("Please fix the highlighted fields.");
+			return;
+		}
 
 		const localErrors: Record<string, string> = {};
 		const trimmedTitle = title.trim();
@@ -683,7 +704,10 @@ export function WritePoemPage() {
 				if (addedLanguage) {
 					await refreshUser();
 				}
-				clearDraftBackup(undefined);
+				clearDraftBackup(user?.id, undefined);
+				if (user?.id) {
+					queryClient.setQueryData(["poem", created.id, user.id], created);
+				}
 				await Promise.all([
 					queryClient.invalidateQueries({ queryKey: ["my-poems"] }),
 					...(user?.username
@@ -702,7 +726,7 @@ export function WritePoemPage() {
 						state: addedLanguage ? { addedLanguage } : undefined,
 					});
 				} else {
-					setHydratedKey(created.id);
+					setHydratedKey(`${user?.id ?? "guest"}:${created.id}`);
 					navigate(`/write/${created.id}`, { replace: true });
 					setFormSuccess("Draft saved.");
 				}
@@ -758,8 +782,11 @@ export function WritePoemPage() {
 				}
 			}
 
-			clearDraftBackup(activePoemId);
+			clearDraftBackup(user?.id, activePoemId);
 			setPendingRestore(null);
+			if (user?.id) {
+				queryClient.setQueryData(["poem", savedPoem.id, user.id], savedPoem);
+			}
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["poem", activePoemId] }),
 				queryClient.invalidateQueries({ queryKey: ["my-poems"] }),
@@ -962,7 +989,7 @@ export function WritePoemPage() {
 						placeholder="Title of your poem..."
 						aria-invalid={Boolean(fieldErrors.title)}
 						aria-describedby={fieldErrors.title ? titleErrId : undefined}
-						className="bidi-plaintext mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-subtle px-3.5 py-2.5 font-display text-lg text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+						className={`bidi-plaintext ${titleFontClass} mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-subtle px-3.5 py-2.5 text-lg text-ink placeholder:text-muted focus:border-accent focus:outline-none`}
 					/>
 					<FieldError id={titleErrId} message={fieldErrors.title} />
 				</div>

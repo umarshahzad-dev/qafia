@@ -842,5 +842,68 @@ func TestUsersAndMediaIntegration(t *testing.T) {
 		if !rowExists(freshPendingID) {
 			t.Fatal("expected fresh pending asset to still remain untouched")
 		}
+
+		// F-07 regression: active confirmed assets (even created >1h ago) are never deleted by CleanupOrphanMedia
+		// or DeleteMediaAssetsByIDs, and racing ConfirmMedia vs CleanupOrphanMedia never deletes an active asset.
+		activeOldID := uuid.Must(uuid.NewV7())
+		activeOldKey := fmt.Sprintf("users/%s/avatar/%s.png", ayse.User.ID, activeOldID)
+		s3Fake.putObject(activeOldKey, validPNGHeader())
+		insertAsset(activeOldID, activeOldKey, "active", now.Add(-3*time.Hour))
+
+		if err := queries.DeleteMediaAssetsByIDs(ctx, []uuid.UUID{activeOldID}); err != nil {
+			t.Fatalf("DeleteMediaAssetsByIDs guard check: %v", err)
+		}
+		if !rowExists(activeOldID) {
+			t.Fatal("DeleteMediaAssetsByIDs deleted an active media asset; expected status='deleted' guard")
+		}
+		if err := mux.ProcessTask(ctx, asynq.NewTask(platform.TaskTypeMediaCleanupOrphans, nil)); err != nil {
+			t.Fatalf("cleanup with active old asset failed: %v", err)
+		}
+		if !rowExists(activeOldID) || !s3Fake.hasObject(activeOldKey) {
+			t.Fatal("CleanupOrphanMedia deleted an active confirmed media asset")
+		}
+
+		// Race stale pending asset between ConfirmMedia and CleanupOrphanMedia across iterations.
+		for iter := 0; iter < 6; iter++ {
+			raceID := uuid.Must(uuid.NewV7())
+			raceKey := fmt.Sprintf("users/%s/avatar/%s.png", ayse.User.ID, raceID)
+			s3Fake.putObject(raceKey, validPNGHeader())
+			insertAsset(raceID, raceKey, "pending", now.Add(-2*time.Hour))
+
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			var confirmErr *platform.ErrorResponse
+			var cleanErr error
+
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-start
+				_, confirmErr = usersSvc.ConfirmMedia(ctx, ayse.User.ID, raceID)
+			}()
+			go func() {
+				defer wg.Done()
+				<-start
+				_, cleanErr = usersSvc.CleanupOrphanMedia(ctx)
+			}()
+			close(start)
+			wg.Wait()
+
+			if cleanErr != nil {
+				t.Fatalf("iter %d CleanupOrphanMedia failed: %v", iter, cleanErr)
+			}
+			if confirmErr == nil {
+				// ConfirmMedia won: row MUST remain active and S3 object MUST still exist.
+				var st string
+				if err := pool.QueryRow(ctx, `SELECT status FROM media_assets WHERE id = $1`, raceID).Scan(&st); err != nil {
+					t.Fatalf("iter %d confirmed asset row disappeared: %v", iter, err)
+				}
+				if st != "active" || !s3Fake.hasObject(raceKey) {
+					t.Fatalf("iter %d confirmed asset corrupted: status=%q hasS3=%v", iter, st, s3Fake.hasObject(raceKey))
+				}
+			} else if confirmErr.GetStatus() != http.StatusNotFound {
+				t.Fatalf("iter %d expected ConfirmMedia 200 or 404, got %d (%s)", iter, confirmErr.GetStatus(), confirmErr.ErrorBody.Message)
+			}
+		}
 	})
 }

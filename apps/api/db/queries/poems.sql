@@ -152,13 +152,24 @@ WHERE id = sqlc.arg(user_id)
   AND cardinality(selected_languages) < 5
 RETURNING id;
 
--- name: DecrementCollectionsPoemsCountForPoem :exec
+-- name: DeleteCollectionPoemsByPoemID :many
+DELETE FROM collection_poems
+WHERE poem_id = $1
+RETURNING collection_id;
+
+-- name: DecrementCollectionsPoemsCountByIDs :exec
+WITH locked AS (
+    SELECT id
+    FROM collections
+    WHERE id = ANY(sqlc.arg(ids)::uuid[])
+    ORDER BY id
+    FOR UPDATE
+)
 UPDATE collections c
 SET poems_count = GREATEST(c.poems_count - 1, 0),
     updated_at  = NOW()
-FROM collection_poems cp
-WHERE cp.collection_id = c.id
-  AND cp.poem_id = $1;
+FROM locked
+WHERE c.id = locked.id;
 
 -- name: DeletePoemByID :exec
 DELETE FROM poems
@@ -167,9 +178,13 @@ WHERE id = $1;
 -- name: UpsertHashtag :one
 INSERT INTO hashtags (id, normalized_tag, display_tag)
 VALUES ($1, $2, $3)
-ON CONFLICT (normalized_tag)
-DO UPDATE SET normalized_tag = EXCLUDED.normalized_tag
+ON CONFLICT (normalized_tag) DO NOTHING
 RETURNING id, normalized_tag, display_tag;
+
+-- name: GetHashtagByNormalizedTag :one
+SELECT id, normalized_tag, display_tag
+FROM hashtags
+WHERE normalized_tag = $1;
 
 -- name: DeletePoemHashtags :exec
 DELETE FROM poem_hashtags

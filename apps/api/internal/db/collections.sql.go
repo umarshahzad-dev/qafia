@@ -238,6 +238,7 @@ SELECT
 FROM poems p
 JOIN users u ON u.id = p.author_id
 WHERE p.id = $2
+FOR SHARE OF p
 `
 
 type GetPoemForCollectionAddParams struct {
@@ -500,6 +501,20 @@ func (q *Queries) ListUserCollections(ctx context.Context, arg ListUserCollectio
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPoemForShare = `-- name: LockPoemForShare :one
+SELECT id
+FROM poems
+WHERE id = $1
+FOR SHARE
+`
+
+func (q *Queries) LockPoemForShare(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPoemForShare, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockUserForCollectionCreate = `-- name: LockUserForCollectionCreate :one
