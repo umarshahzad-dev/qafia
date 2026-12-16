@@ -1,0 +1,206 @@
+[
+  {
+    "id": "tr-01",
+    "title": "Eski Yol",
+    "language": "tr",
+    "content": "Yağmur yağar ağır bu eski yolda\nGözümde bir hayal kalbimde yara\nRüzgar uğulduyor şu dağda solda\nKimsesiz gezerken düştüm ben dara",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11",
+      "caesura": "6+5"
+    }
+  },
+  {
+    "id": "tr-02",
+    "title": "Dağlar ve Bağlar",
+    "language": "tr",
+    "content": "Sabahın nuruyla uyandı dağlar\nYeşile büründü bahçeler bağlar\nDereler coşarak denize çağlar\nGönlümde açılır bahar çiçekler",
+    "expected": {
+      "rhymeScheme": "AAAB",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11",
+      "caesura": "6+5"
+    }
+  },
+  {
+    "id": "tr-03",
+    "title": "Sözlerim",
+    "language": "tr",
+    "content": "Uzakta parlıyor yaşlı gözlerim\nYollara döküldü bütün sözlerim\n\nGecenin koynunda yanar izlerim\nSabaha ulaşır derin özlerim",
+    "expected": {
+      "rhymeScheme": "AA AA",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11",
+      "caesura": "6+5",
+      "redif": "-lerim"
+    }
+  },
+  {
+    "id": "tr-04",
+    "title": "Kırık Saz",
+    "language": "tr",
+    "content": "Ben gider oldum şu gurbet ellere\nAdımı yazdırdım esen yellere\nDertlerim karıştı akan sellere\nKimseyi bulmadım halimden bilen",
+    "expected": {
+      "rhymeScheme": "AAAB",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11",
+      "redif": "-lere"
+    }
+  },
+  {
+    "id": "tr-05",
+    "title": "Sekizli Türkü",
+    "language": "tr",
+    "content": "Dere boyu gider oldum\nYar yolunu güder oldum\n\nGül dalında bülbül öter\nBu hasretlik cana yeter",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "hece_8",
+      "meterSystem": "hece",
+      "meterPattern": "8",
+      "caesura": "4+4"
+    }
+  },
+  {
+    "id": "tr-06",
+    "title": "Akşam Rüzgarı",
+    "language": "tr",
+    "content": "Esme rüzgar esme şimdi\nGönül yorgun düştü dindi\nSular durgun gölge indi\nGece sessiz yıldız sindi",
+    "expected": {
+      "rhymeScheme": "AAAA",
+      "formHint": "hece_8",
+      "meterSystem": "hece",
+      "meterPattern": "8",
+      "caesura": "4+4"
+    }
+  },
+  {
+    "id": "tr-07",
+    "title": "Yedili Mani",
+    "language": "tr",
+    "content": "Bahçelerde gül olur\nAşık olan kul olur\nBu sevdanın sonu yok\nYanar yürek kül olur",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "hece_7",
+      "meterSystem": "hece",
+      "meterPattern": "7",
+      "caesura": "4+3",
+      "redif": "olur"
+    }
+  },
+  {
+    "id": "tr-08",
+    "title": "Kış Manisi",
+    "language": "tr",
+    "content": "Kar yağıyor dağlara\nSoğuk vurdu bağlara\nGüneş doğar yeniden\nUmut verir çağlara",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "hece_7",
+      "meterSystem": "hece",
+      "meterPattern": "7",
+      "redif": "-lara"
+    }
+  },
+  {
+    "id": "tr-09",
+    "title": "İstanbul Gecesi",
+    "language": "tr",
+    "content": "Işıkları yanar büyük İstanbul\nKıyıda bekleyen garip birer kul\n\nSuların üstünde salınır durur\nGeceyi dinleyen sessiz bu vapur",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11"
+    }
+  },
+  {
+    "id": "tr-10",
+    "title": "Ondörtlü Koşma",
+    "language": "tr",
+    "content": "Uzaklarda parıldar akşamın solgun rengi\nGecenin sessizliği bozar mı hiç ahengi\n\nYıldızlar sıralanır göğün derin yüzünde\nBir ışık parıldıyor her şairin sözünde",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "hece_14",
+      "meterSystem": "hece",
+      "meterPattern": "14",
+      "caesura": "7+7"
+    }
+  },
+  {
+    "id": "tr-11",
+    "title": "Gurbet Şarkısı",
+    "language": "tr",
+    "content": "Sarı yaprak düştü yere\nKuşlar uçtu başka yere\n\nGüneş battı ufuklarda\nGölge kaldı sokaklarda",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "hece_8",
+      "meterSystem": "hece",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "tr-12",
+    "title": "Dörtlü Durak",
+    "language": "tr",
+    "content": "Karanlıklar çöktü dağa / sessiz kaldı şehir\nAy ışığı vuruyor bak / gümüş akar nehir\n\nRüzgar fısıldaşırken hep / yaprak döker ağaç\nGönül yorgun düşmüştür ah / umuda çok muhtaç",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "hece_14",
+      "meterSystem": "hece",
+      "meterPattern": "14",
+      "caesura": "7+7"
+    }
+  },
+  {
+    "id": "tr-13",
+    "title": "Kırmızı Gül",
+    "language": "tr",
+    "content": "Bahçede açtı yine o kırmızı\nGökyüzü saklar parlak o yıldızı\nRüzgar getirir güzel bu kokuyu\nUnutma sakın eski şu yazıyı",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "hece_11",
+      "meterSystem": "hece",
+      "meterPattern": "11"
+    }
+  },
+  {
+    "id": "tr-14",
+    "title": "Serbest Şiir Bir",
+    "language": "tr",
+    "content": "Pencerenin kenarında duran eski saat\nartık eskisi gibi çalmıyor\nsadece paslı bir yelkovan dönüp duruyor\nboş odanın ortasında.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "hece",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "tr-15",
+    "title": "Serbest Şiir İki",
+    "language": "tr",
+    "content": "Sabah tramvayı köprüden geçerken\ndeniz kokusu doluyor vagonların içine\nkimse konuşmadan bakıyor\nuzaklaşan martıların kanadına.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "hece",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "tr-16",
+    "title": "Serbest Şiir Üç",
+    "language": "tr",
+    "content": "Bir fincan kahve soğuyor masada\nkitap sayfaları açık kalmış\ndışarıda ince bir yağmur başlıyor\nve sokak lambaları yanıyor erkenden.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "hece",
+      "meterPattern": "free"
+    }
+  }
+]

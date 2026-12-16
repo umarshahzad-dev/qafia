@@ -1,0 +1,206 @@
+[
+  {
+    "id": "ur-01",
+    "title": "دل ناداں",
+    "language": "ur",
+    "content": "دل ناداں تجھے ہوا کیا ہے\nآخر اس درد کی دوا کیا ہے\n\nہم ہیں مشتاق اور وہ بیزار\nیا الہی یہ ماجرا کیا ہے",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "کیا ہے",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-02",
+    "title": "شمعِ محفل",
+    "language": "ur",
+    "content": "سوزِ پنہاں سے بھرا یہ دل ہے\nروشنی سے بھری یہ محفل ہے\n\nموجِ طوفاں سے ڈر نہیں مجھ کو\nدور لیکن ابھی تو ساحل ہے",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "ہے",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-03",
+    "title": "چراغِ شب",
+    "language": "ur",
+    "content": "رات بھر جل کے یہ چراغ رہا\nخواب آنکھوں میں بے داغ رہا\n\nدھوپ نکلی تو سب بکھر سے گئے\nصرف یادوں کا ایک باغ رہا",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "رہا",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-04",
+    "title": "سفرِ شوق",
+    "language": "ur",
+    "content": "دل میں اب کوئی گمان نہیں ہوتا\nیہ سفر اتنا آسان نہیں ہوتا\n\nہر گھڑی وقت کی روانی میں\nکوئی لمحہ مہربان نہیں ہوتا",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "نہیں ہوتا",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-05",
+    "title": "غزلِ غیر مردف",
+    "language": "ur",
+    "content": "اداس شہر میں ڈھلتی ہوئی یہ شام\nلبوں پہ ٹھہرا ہوا ہے تمہارا نام\n\nہوا کے دوش پہ بکھری ہر اک صدا\nمحبتوں کا سناتی رہی کلام",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-06",
+    "title": "عہدِ وفا",
+    "language": "ur",
+    "content": "دل کی بستی میں وہ صدا آئی\nپھر محبت کی یہ ہوا آئی\n\nدرد سہنے کی عادتیں لے کر\nآج آنکھوں میں پھر وفا آئی",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "آئی",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-07",
+    "title": "آدمی اور زمانے",
+    "language": "ur",
+    "content": "ہر قدم پر سنبھلتا ہے آدمی\nوقت کے ساتھ چلتا ہے آدمی\n\nدیکھتا ہے جو خواب روشن سے\nرات بھر خود کو جلتا ہے آدمی",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "ہے آدمی",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-08",
+    "title": "تقدیر و تصویر",
+    "language": "ur",
+    "content": "خواب میں بن گئی وہ تصویر\nجاگ کر مل گئی نئی تقدیر\n\nراستے بند تھے زمانے میں\nکھول دی شوق نے ہر اک زنجیر",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-09",
+    "title": "مطلعِ اول",
+    "language": "ur",
+    "content": "بارشوں میں بھیگتا رہتا ہوں میں\nاپنے دل کی بات خود کہتا ہوں میں",
+    "expected": {
+      "rhymeScheme": "AA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "ہوں میں",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-10",
+    "title": "سہ شعری غزل",
+    "language": "ur",
+    "content": "شام کا منظر اداس سا ہے\nدور اک دریا بھی پاس سا ہے\n\nپھول کھلتے نہیں ہیں صحرا میں\nیہ شجر بھی اب پیاس سا ہے\n\nچاند نکلا جو شب کے پردے سے\nنور ہر سو لباس سا ہے",
+    "expected": {
+      "rhymeScheme": "AA BA CA",
+      "formHint": "ghazal",
+      "meterSystem": "radif_qafia",
+      "radif": "سا ہے",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-11",
+    "title": "رباعیِ صبر",
+    "language": "ur",
+    "content": "غم کی راتوں کو بھی سحر کرنا\nاپنے خوابوں کو معتبر کرنا\nدیکھ مایوس ہو نہ منزل سے\nصبر کے ساتھ تو سفر کرنا",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "rubai",
+      "meterSystem": "radif_qafia",
+      "radif": "کرنا",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-12",
+    "title": "قطعہِ وقت",
+    "language": "ur",
+    "content": "شہر کی بھیڑ میں کھوئے ہوئے لوگ\nاپنی منزل کا پتہ رکھتے ہیں\nدھوپ جتنی بھی کڑی ہو لیکن\nسایہِ صبر سدا رکھتے ہیں",
+    "expected": {
+      "rhymeScheme": "ABCB",
+      "formHint": "qita",
+      "meterSystem": "radif_qafia",
+      "radif": "رکھتے ہیں",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ur-13",
+    "title": "مثنویِ صبح",
+    "language": "ur",
+    "content": "صبح کی نرم سی ہوا آئی\nباغ میں تازہ سی صدا آئی\n\nپھول کھلنے لگے چمن میں سب\nروشنی پھیلنے لگی ہر جب",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "masnavi",
+      "meterSystem": "radif_qafia",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ur-14",
+    "title": "آزاد نظم ایک",
+    "language": "ur",
+    "content": "کھڑکی کے باہر پرانا درخت کھڑا ہے\nاس کی شاخوں پر پرندے لوٹ آتے\nہوا میں مٹی کی خوشبو پھیلی ہوئی\nاور گلی میں خاموشی اترتی رہی",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "radif_qafia",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ur-15",
+    "title": "آزاد نظم دو",
+    "language": "ur",
+    "content": "ریل کی پٹری کے کنارے\nزرد پتے بکھرے پڑے ہیں\nکوئی مسافر اب یہاں نہیں ٹھہرتا\nصرف ہوا گزرتی رہتی ہے",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "radif_qafia",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ur-16",
+    "title": "آزاد نظم تین",
+    "language": "ur",
+    "content": "کاغذ پر پھیلی ہوئی سیاہی\nپرانی کتاب کے اوراق\nشام کی مدھم روشنی میں\nسب کچھ دھندلا سا دکھائی دیتا",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "radif_qafia",
+      "isMatla": false
+    }
+  }
+]
