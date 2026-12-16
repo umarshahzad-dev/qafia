@@ -266,6 +266,11 @@ describe("Public Profile (/u/:username)", () => {
 			if (url.endsWith("/api/v1/users/mir_taqi")) {
 				return Promise.resolve(jsonResponse({ data: profile }));
 			}
+			if (url.includes("/api/v1/users/mir_taqi/poems")) {
+				return Promise.resolve(
+					jsonResponse({ data: [], pagination: { hasMore: false } }),
+				);
+			}
 			if (url.includes("/api/v1/users/mir_taqi/collections")) {
 				return Promise.resolve(
 					jsonResponse({ data: [], pagination: { hasMore: false } }),
@@ -314,7 +319,14 @@ describe("Public Profile (/u/:username)", () => {
 		expect(main.textContent).not.toContain("private-owner@example.com");
 
 		expect(within(main).queryByRole("tab", { name: "Likes" })).toBeNull();
-		expect(within(main).getByText("No published poems yet.")).toBeTruthy();
+		expect(
+			await within(main).findByText("No published poems yet."),
+		).toBeTruthy();
+		expect(
+			within(main)
+				.getByRole("link", { name: "Write a poem" })
+				.getAttribute("href"),
+		).toBe("/write");
 		fireEvent.click(within(main).getByRole("tab", { name: "Collections" }));
 		expect(
 			await within(main).findByText("No chapbooks or collections yet."),

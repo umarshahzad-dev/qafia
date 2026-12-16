@@ -187,6 +187,24 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/amiri':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/manrope':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource/newsreader':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-nastaliq-urdu':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-serif-bengali':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/playfair-display':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@qafia/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -351,6 +369,24 @@ packages:
   '@csstools/css-tokenizer@3.0.4':
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
+
+  '@fontsource/amiri@5.3.1':
+    resolution: {integrity: sha512-WJyNWpCMseN5D6Mazjw+4uomW6pf5dceZ4s+O8Rgpx1a1wrUxphOltmY9PYvuQWULWPKu5bswfmcX+vD5uRKVQ==}
+
+  '@fontsource/manrope@5.3.2':
+    resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
+
+  '@fontsource/newsreader@5.3.1':
+    resolution: {integrity: sha512-J5p6/1kMOBRwz09Jg+7S2TI3nIe/zYrIIW9ZK1LA4Xm2onRR2vd5BYMoisQ3/jeu/i9bzbTuf6i8b6BJCrdRdw==}
+
+  '@fontsource/noto-nastaliq-urdu@5.3.1':
+    resolution: {integrity: sha512-Ie9n3oPY2oJSjX7+P00pjwErOjgLClWDve/5caTf1vU8OC7cf31b68TXEWO29sSZeu93r0yUIqylqkOlitOsxg==}
+
+  '@fontsource/noto-serif-bengali@5.3.1':
+    resolution: {integrity: sha512-26yzYtxUGdLwI4RcRpkrE57wN/K+ANeYPGbP0z37zEoQmoFG7Ve3I7ewjsbr47Nk4LkrR2abuw5jdEjxTmB49A==}
+
+  '@fontsource/playfair-display@5.3.1':
+    resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1298,6 +1334,18 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
 
   '@csstools/css-tokenizer@3.0.4': {}
+
+  '@fontsource/amiri@5.3.1': {}
+
+  '@fontsource/manrope@5.3.2': {}
+
+  '@fontsource/newsreader@5.3.1': {}
+
+  '@fontsource/noto-nastaliq-urdu@5.3.1': {}
+
+  '@fontsource/noto-serif-bengali@5.3.1': {}
+
+  '@fontsource/playfair-display@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

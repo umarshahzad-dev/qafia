@@ -23,6 +23,7 @@ import (
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/poems"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/prosody"
 )
 
 const (
@@ -164,6 +165,96 @@ func TestPoemValidationHelpers(t *testing.T) {
 			t.Fatalf("unexpected Turkish search_text: %q", s)
 		}
 	})
+}
+
+func TestPreviewProsodyStateless(t *testing.T) {
+	svc := poems.NewService(nil, nil, nil, "", nil)
+
+	cases := []struct {
+		name       string
+		language   string
+		content    string
+		wantLang   string
+		wantSystem string
+	}{
+		{
+			name:       "english",
+			language:   "en",
+			content:    "The quiet light fades softly on the hill\nThe evening air is gentle, calm, and still",
+			wantLang:   "en",
+			wantSystem: "syllable_rhyme",
+		},
+		{
+			name:       "urdu",
+			language:   "ur",
+			content:    "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے\n\nچاند کھلا ہے آنگن میں\nدرد کا گیت سحر میں ہے",
+			wantLang:   "ur",
+			wantSystem: "radif_qafia",
+		},
+		{
+			name:       "turkish",
+			language:   "tr",
+			content:    "Akşam oldu gökyüzü kızıla boyandı\nGönlümdeki sızı sessizce uyandı",
+			wantLang:   "tr",
+			wantSystem: "hece",
+		},
+		{
+			name:       "bengali",
+			language:   "bn",
+			content:    "আকাশের নিচে নদীর ধারে আলো\nসন্ধ্যার বাতাসে মনটা লাগে ভালো",
+			wantLang:   "bn",
+			wantSystem: "matra",
+		},
+		{
+			name:       "arabic",
+			language:   "ar",
+			content:    "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر",
+			wantLang:   "ar",
+			wantSystem: "pending_m2",
+		},
+		{
+			name:       "auto-detect empty language",
+			language:   "",
+			content:    "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے",
+			wantLang:   "ur",
+			wantSystem: "radif_qafia",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res, errResp := svc.PreviewProsody(poems.PreviewProsodyInput{
+				Language: tc.language,
+				Content:  tc.content,
+			})
+			if errResp != nil {
+				t.Fatalf("unexpected error: %+v", errResp)
+			}
+			if res.Language != tc.wantLang {
+				t.Fatalf("Language = %q, want %q", res.Language, tc.wantLang)
+			}
+			if res.Meter.System != tc.wantSystem {
+				t.Fatalf("Meter.System = %q, want %q", res.Meter.System, tc.wantSystem)
+			}
+			if res.LineCount < 2 {
+				t.Fatalf("LineCount = %d, want >= 2", res.LineCount)
+			}
+		})
+	}
+
+	if _, errResp := svc.PreviewProsody(poems.PreviewProsodyInput{
+		Language: "fr",
+		Content:  "Bonjour monde",
+	}); errResp == nil || errResp.GetStatus() != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid language = %+v, want 422", errResp)
+	}
+
+	if _, errResp := svc.PreviewProsody(poems.PreviewProsodyInput{
+		Language: "en",
+		Content:  strings.Repeat("a", 15001),
+	}); errResp == nil || errResp.GetStatus() != http.StatusUnprocessableEntity {
+		t.Fatalf("over-limit content = %+v, want 422", errResp)
+	}
 }
 
 func TestPoemsLifecycleIntegration(t *testing.T) {
@@ -393,6 +484,65 @@ func TestPoemsLifecycleIntegration(t *testing.T) {
 		})
 		if rrTooLong.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("over-limit detect-language = %d, want 422", rrTooLong.Code)
+		}
+	})
+
+	t.Run("preview-prosody HTTP auth, validation, and 5-language analysis", func(t *testing.T) {
+		rrUnauth := doReq(http.MethodPost, "/api/v1/poems/preview-prosody", "", map[string]string{
+			"language": "en",
+			"content":  "Soft rain falls on stone\nEvening lingers on alone",
+		})
+		if rrUnauth.Code != http.StatusUnauthorized {
+			t.Fatalf("unauth preview-prosody = %d, want 401", rrUnauth.Code)
+		}
+
+		cases := []struct {
+			name       string
+			language   string
+			content    string
+			wantLang   string
+			wantSystem string
+		}{
+			{"en", "en", "Soft rain falls on stone\nEvening lingers on alone", "en", "syllable_rhyme"},
+			{"ur", "ur", "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے", "ur", "radif_qafia"},
+			{"tr", "tr", "Akşam oldu gökyüzü kızıla boyandı\nGönlümdeki sızı sessizce uyandı", "tr", "hece"},
+			{"bn", "bn", "আকাশের নিচে নদীর ধারে আলো\nসন্ধ্যার বাতাসে মনটা লাগে ভালো", "bn", "matra"},
+			{"ar", "ar", "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر", "ar", "pending_m2"},
+			{"auto", "", "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے", "ur", "radif_qafia"},
+		}
+		for _, tc := range cases {
+			rr := doReq(http.MethodPost, "/api/v1/poems/preview-prosody", alice.Token, map[string]string{
+				"language": tc.language,
+				"content":  tc.content,
+			})
+			if rr.Code != http.StatusOK {
+				t.Fatalf("%s: status = %d, body=%s", tc.name, rr.Code, rr.Body.String())
+			}
+			var resp struct {
+				Data prosody.Result `json:"data"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("decode preview-prosody: %v", err)
+			}
+			if resp.Data.Language != tc.wantLang || resp.Data.Meter.System != tc.wantSystem {
+				t.Fatalf("%s: got (%q, %q), want (%q, %q)", tc.name, resp.Data.Language, resp.Data.Meter.System, tc.wantLang, tc.wantSystem)
+			}
+		}
+
+		rrBadLang := doReq(http.MethodPost, "/api/v1/poems/preview-prosody", alice.Token, map[string]string{
+			"language": "fr",
+			"content":  "Bonjour tout le monde",
+		})
+		if rrBadLang.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("bad language preview-prosody = %d, want 422", rrBadLang.Code)
+		}
+
+		rrLong := doReq(http.MethodPost, "/api/v1/poems/preview-prosody", alice.Token, map[string]string{
+			"language": "en",
+			"content":  strings.Repeat("a", 15001),
+		})
+		if rrLong.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("over-limit preview-prosody = %d, want 422", rrLong.Code)
 		}
 	})
 

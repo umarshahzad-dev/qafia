@@ -863,6 +863,40 @@ components:
         - contentType
         - sizeBytes
       type: object
+    PreviewProsodyOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PreviewProsodyOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/Result"
+      required:
+        - data
+      type: object
+    PreviewProsodyRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PreviewProsodyRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content:
+          description: Draft poem content (up to 15000 chars)
+          type: string
+        language:
+          description: Optional primary ISO 639-1 language code (en, ur, tr, bn, ar); auto-detected when omitted
+          type: string
+      required:
+        - content
+      type: object
     PrivateUserDTO:
       additionalProperties: false
       properties:
@@ -2018,6 +2052,31 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
           description: Error
       summary: List authenticated author's own poems
+      tags:
+        - Poems
+  /api/v1/poems/preview-prosody:
+    post:
+      operationId: poems-preview-prosody
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewProsodyRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewProsodyOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Preview deterministic prosody analysis on draft text
       tags:
         - Poems
   /api/v1/poems/{poemId}:

@@ -179,6 +179,7 @@
 | Method | Path | Auth | Ownership / Rule | Status | Purpose |
 | --- | --- | --- | --- | --- | --- |
 | `POST` | `/poems/detect-language` | `Auth` | Self | `200` | Run deterministic Unicode-script detector on draft text (`< 5ms`) |
+| `POST` | `/poems/preview-prosody` | `Auth` | Self (read-limited, zero DB writes) | `200` | Run deterministic prosody analysis on draft text (`en`, `ur`, `tr`, `bn`, `ar`, or auto-detect) |
 | `POST` | `/poems` | `Auth` (`VerifiedAuth` if `publish=true`) | Self (`authorId` server-set) | `201` | Create `DRAFT` (or publish immediately if `publish: true`) |
 | `GET` | `/poems/mine` | `Auth` | Self | `200` | List own poems by `?status=draft\|published\|archived` |
 | `GET` | `/poems/{poemId}` | `OptionalAuth` | `DRAFT`/`ARCHIVED`: owner only (`404` to others); `PUBLISHED`: public unless blocked/hidden | `200` | Get poem + author + `prosodyResult` + latest `aiAnalysis` (if any) |

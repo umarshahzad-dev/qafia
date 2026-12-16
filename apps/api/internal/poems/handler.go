@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/prosody"
 )
 
 // DetectLanguageRequestBody defines the JSON payload for POST /api/v1/poems/detect-language.
@@ -24,6 +25,24 @@ type DetectLanguageHTTPInput struct {
 type DetectLanguageOutput struct {
 	Body struct {
 		Data DetectLanguageDTO `json:"data"`
+	}
+}
+
+// PreviewProsodyRequestBody defines the JSON payload for POST /api/v1/poems/preview-prosody.
+type PreviewProsodyRequestBody struct {
+	Language string `json:"language,omitempty" doc:"Optional primary ISO 639-1 language code (en, ur, tr, bn, ar); auto-detected when omitted"`
+	Content  string `json:"content" doc:"Draft poem content (up to 15000 chars)"`
+}
+
+// PreviewProsodyHTTPInput binds POST /api/v1/poems/preview-prosody.
+type PreviewProsodyHTTPInput struct {
+	Body PreviewProsodyRequestBody
+}
+
+// PreviewProsodyOutput wraps prosody.Result.
+type PreviewProsodyOutput struct {
+	Body struct {
+		Data prosody.Result `json:"data"`
 	}
 }
 
@@ -139,6 +158,29 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, authSvc *auth.Service, limiter
 		}
 		out := &DetectLanguageOutput{}
 		out.Body.Data = dto
+		return out, nil
+	})
+
+	huma.Register(v1, huma.Operation{
+		OperationID: "poems-preview-prosody",
+		Method:      http.MethodPost,
+		Path:        "/poems/preview-prosody",
+		Tags:        []string{"Poems"},
+		Summary:     "Preview deterministic prosody analysis on draft text",
+		Middlewares: authWithReadLimit,
+	}, func(_ context.Context, input *PreviewProsodyHTTPInput) (*PreviewProsodyOutput, error) {
+		if svc == nil {
+			return nil, platform.ServiceUnavailable("Poem service unavailable.")
+		}
+		res, errResp := svc.PreviewProsody(PreviewProsodyInput{
+			Language: input.Body.Language,
+			Content:  input.Body.Content,
+		})
+		if errResp != nil {
+			return nil, errResp
+		}
+		out := &PreviewProsodyOutput{}
+		out.Body.Data = res
 		return out, nil
 	})
 

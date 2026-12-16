@@ -18,9 +18,6 @@ const NEXT_THEME: Record<ThemePreference, ThemePreference> = {
 	dark: "system",
 };
 
-const UPCOMING_LEFT_SLOTS = ["Explore", "Write", "Notifications"] as const;
-const UPCOMING_MOBILE_SLOTS = ["Explore", "Write"] as const;
-
 function navLinkClass({ isActive }: { isActive: boolean }): string {
 	return [
 		"inline-flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -294,18 +291,23 @@ export function AppShell() {
 								<span>Home</span>
 							</NavLink>
 
-							{UPCOMING_LEFT_SLOTS.map((label) => (
-								<span
-									key={label}
-									aria-disabled="true"
-									className={disabledNavSlotClass()}
-								>
-									<span>{label}</span>
-									<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-										Soon
-									</span>
+							<span aria-disabled="true" className={disabledNavSlotClass()}>
+								<span>Explore</span>
+								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+									Soon
 								</span>
-							))}
+							</span>
+
+							<NavLink to="/write" className={navLinkClass}>
+								<span>Write</span>
+							</NavLink>
+
+							<span aria-disabled="true" className={disabledNavSlotClass()}>
+								<span>Notifications</span>
+								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+									Soon
+								</span>
+							</span>
 
 							{status === "authenticated" && user && (
 								<>
@@ -509,16 +511,16 @@ export function AppShell() {
 				<NavLink to="/" end className={mobileNavLinkClass}>
 					<span>Home</span>
 				</NavLink>
-				{UPCOMING_MOBILE_SLOTS.map((label) => (
-					<span
-						key={label}
-						aria-disabled="true"
-						className="inline-flex min-h-11 min-w-11 flex-1 cursor-not-allowed flex-col items-center justify-center rounded-lg px-2 py-1 text-xs font-medium text-muted opacity-65"
-					>
-						<span>{label}</span>
-						<span className="text-[10px] uppercase tracking-wide">Soon</span>
-					</span>
-				))}
+				<span
+					aria-disabled="true"
+					className="inline-flex min-h-11 min-w-11 flex-1 cursor-not-allowed flex-col items-center justify-center rounded-lg px-2 py-1 text-xs font-medium text-muted opacity-65"
+				>
+					<span>Explore</span>
+					<span className="text-[10px] uppercase tracking-wide">Soon</span>
+				</span>
+				<NavLink to="/write" className={mobileNavLinkClass}>
+					<span>Write</span>
+				</NavLink>
 				<NavLink to={profilePath} className={mobileNavLinkClass}>
 					<span>Profile</span>
 				</NavLink>
