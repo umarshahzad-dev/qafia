@@ -1,3 +1,9 @@
+## Environment & Toolchain Contract
+- **OS & Shell:** Windows PowerShell (pwsh / PS 5.1 -- avoid bash-only syntax; use LF line endings for Docker/Linux scripts).
+- **Git:** Default branch `master`; merge feature branches with `git merge --no-ff` and delete with `git branch -d`.
+- **Tool Paths:** Go/Scoop shims live in `~/go/bin` and `~/scoop/shims` (prepend to `PATH` if missing in subshell).
+- **Verification:** Full gate is `make check` (`golangci-lint`, `govulncheck`, `go test -race ./...`, web `biome`, `tsc`, `vitest`, `pnpm audit`). Iterate with `go test -race ./internal/<pkg>` (API) or `pnpm --filter web test` (Web).
+- **Runtime & MCP:** Docker Compose (`make up` / `docker compose down`) + `chrome-devtools-mcp` (call tools directly, never via browser subagent) for UI routes/forms/auth/media flows only. Skip MCP on pure Go/logic slices.
 # Qafia — Project Engineering Guardrails
 
 ## Sources of Truth (Read Before Planning or Coding)
