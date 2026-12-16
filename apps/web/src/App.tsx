@@ -8,6 +8,7 @@ import {
 	ResetPasswordPage,
 	VerifyEmailPage,
 } from "./features/auth/AuthRecoveryPages";
+import { CollectionPage } from "./features/collections/CollectionPage";
 import { HomePage } from "./features/home/HomePage";
 import {
 	NotFoundPage,
@@ -28,6 +29,7 @@ export function AppRoutes() {
 				<Route path="/reset-password" element={<ResetPasswordPage />} />
 				<Route path="/verify-email" element={<VerifyEmailPage />} />
 				<Route path="/u/:username" element={<ProfilePage />} />
+				<Route path="/collections/:collectionId" element={<CollectionPage />} />
 				<Route
 					path="/settings"
 					element={

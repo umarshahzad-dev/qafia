@@ -1,5 +1,21 @@
 components:
   schemas:
+    AddPoemToCollectionRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AddPoemToCollectionRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        poemId:
+          description: UUIDv7 poem ID to add
+          type: string
+      required:
+        - poemId
+      type: object
     ChangePasswordOutputBody:
       additionalProperties: false
       properties:
@@ -34,6 +50,166 @@ components:
       required:
         - currentPassword
         - newPassword
+      type: object
+    CollectionDTO:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        isPublic:
+          type: boolean
+        name:
+          type: string
+        owner:
+          $ref: "#/components/schemas/CollectionOwnerDTO"
+        poemsCount:
+          format: int32
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - owner
+        - name
+        - description
+        - isPublic
+        - poemsCount
+        - createdAt
+        - updatedAt
+      type: object
+    CollectionDetailDTO:
+      additionalProperties: false
+      properties:
+        collection:
+          $ref: "#/components/schemas/CollectionDTO"
+        poems:
+          items:
+            $ref: "#/components/schemas/PoemDTO"
+          type:
+            - array
+            - "null"
+      required:
+        - collection
+        - poems
+      type: object
+    CollectionDetailOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CollectionDetailOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/CollectionDetailDTO"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
+    CollectionListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CollectionListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/CollectionDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
+    CollectionOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CollectionOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/CollectionDTO"
+      required:
+        - data
+      type: object
+    CollectionOwnerDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        displayName:
+          type: string
+        id:
+          type: string
+        isFollowing:
+          type: boolean
+        primaryLanguage:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - primaryLanguage
+        - isFollowing
+      type: object
+    CollectionPoemStatusDTO:
+      additionalProperties: false
+      properties:
+        collectionId:
+          type: string
+        inCollection:
+          type: boolean
+        poemId:
+          type: string
+        poemsCount:
+          format: int32
+          type: integer
+      required:
+        - collectionId
+        - poemId
+        - inCollection
+        - poemsCount
+      type: object
+    CollectionPoemStatusOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CollectionPoemStatusOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/CollectionPoemStatusDTO"
+      required:
+        - data
       type: object
     ConfirmedMediaDTO:
       additionalProperties: false
@@ -74,6 +250,28 @@ components:
           $ref: "#/components/schemas/ConfirmedMediaDTO"
       required:
         - data
+      type: object
+    CreateCollectionRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateCollectionRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        description:
+          description: Optional chapbook description (0-300 chars)
+          type: string
+        isPublic:
+          description: Whether collection is visible on public profile (default true)
+          type: boolean
+        name:
+          description: Collection title (1-80 chars)
+          type: string
+      required:
+        - name
       type: object
     CreatePoemRequestBody:
       additionalProperties: false
@@ -1035,6 +1233,26 @@ components:
       required:
         - data
       type: object
+    UpdateCollectionRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateCollectionRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        description:
+          description: Updated description (0-300 chars)
+          type: string
+        isPublic:
+          description: Updated visibility
+          type: boolean
+        name:
+          description: Updated collection title (1-80 chars)
+          type: string
+      type: object
     UpdateLanguagesRequestBody:
       additionalProperties: false
       properties:
@@ -1448,6 +1666,195 @@ paths:
       summary: Verify email address using a 24-hour single-use token
       tags:
         - Auth
+  /api/v1/collections:
+    post:
+      operationId: collections-create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCollectionRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Create a new chapbook collection
+      tags:
+        - Collections
+  /api/v1/collections/{collectionId}:
+    delete:
+      operationId: collections-delete
+      parameters:
+        - description: UUIDv7 collection ID
+          in: path
+          name: collectionId
+          required: true
+          schema:
+            description: UUIDv7 collection ID
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Delete an owned collection
+      tags:
+        - Collections
+    get:
+      operationId: collections-get
+      parameters:
+        - description: UUIDv7 collection ID
+          in: path
+          name: collectionId
+          required: true
+          schema:
+            description: UUIDv7 collection ID
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionDetailOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get a chapbook collection and its visible poems
+      tags:
+        - Collections
+    patch:
+      operationId: collections-update
+      parameters:
+        - description: UUIDv7 collection ID
+          in: path
+          name: collectionId
+          required: true
+          schema:
+            description: UUIDv7 collection ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCollectionRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Update an owned collection's name, description, or visibility
+      tags:
+        - Collections
+  /api/v1/collections/{collectionId}/poems:
+    post:
+      operationId: collections-add-poem
+      parameters:
+        - description: UUIDv7 collection ID
+          in: path
+          name: collectionId
+          required: true
+          schema:
+            description: UUIDv7 collection ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPoemToCollectionRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionPoemStatusOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Add a published poem to an owned collection
+      tags:
+        - Collections
+  /api/v1/collections/{collectionId}/poems/{poemId}:
+    delete:
+      operationId: collections-remove-poem
+      parameters:
+        - description: UUIDv7 collection ID
+          in: path
+          name: collectionId
+          required: true
+          schema:
+            description: UUIDv7 collection ID
+            type: string
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionPoemStatusOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Remove a poem from an owned collection
+      tags:
+        - Collections
   /api/v1/languages:
     get:
       description: Returns active languages ordered by sort_order.
@@ -1901,6 +2308,50 @@ paths:
       summary: Get public poet profile by username
       tags:
         - Users
+  /api/v1/users/{username}/collections:
+    get:
+      operationId: users-list-collections
+      parameters:
+        - description: Target user's handle
+          in: path
+          name: username
+          required: true
+          schema:
+            description: Target user's handle
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List a poet's collections
+      tags:
+        - Users
+        - Collections
   /api/v1/users/{username}/poems:
     get:
       operationId: users-list-poems

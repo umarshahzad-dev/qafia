@@ -405,4 +405,6 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, authSvc *auth.Service, limiter
 		out.Body.Pagination = res.Pagination
 		return out, nil
 	})
+
+	registerCollectionRoutes(v1, svc, authSvc, authOnly, verifiedOnly, optionalWithReadLimit)
 }
