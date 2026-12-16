@@ -11,6 +11,7 @@ import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
 import { useLanguagesQuery } from "../auth/AuthPrimitives";
 import { ProfileCollectionsTab } from "../collections/ProfileCollectionsTab";
+import { ProfilePoemsTab } from "./ProfilePoemsTab";
 import { UserAvatar } from "./UserAvatar";
 
 type ProfileTab = "poems" | "collections";
@@ -394,13 +395,7 @@ export function ProfilePage() {
 						aria-labelledby={poemsTabId}
 						className="p-6"
 					>
-						<p className="text-sm font-medium text-ink">
-							No published poems yet.
-						</p>
-						<p className="mt-1 text-xs text-muted">
-							Published verses by @{profile.username} will appear here once poem
-							publishing launches.
-						</p>
+						<ProfilePoemsTab username={profile.username} isOwner={isOwner} />
 					</div>
 				) : (
 					<div

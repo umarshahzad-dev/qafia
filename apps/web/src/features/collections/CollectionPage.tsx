@@ -10,7 +10,9 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
+import { poemDirection, poemFontClass } from "../../shared/poetry";
 import { FormAlert } from "../auth/AuthPrimitives";
+import { ShareCardModal } from "../poem/ShareCardModal";
 import { UserAvatar } from "../profile/UserAvatar";
 import {
 	AddPoemModal,
@@ -32,23 +34,6 @@ class CollectionNotFoundError extends Error {
 
 const MAX_EXCERPT_LINES = 6;
 const MAX_EXCERPT_CHARS = 420;
-
-function poemDirection(language: string): "rtl" | "ltr" {
-	return language === "ur" || language === "ar" ? "rtl" : "ltr";
-}
-
-function poemFontClass(language: string): string {
-	switch (language) {
-		case "ur":
-			return "lang-ur";
-		case "ar":
-			return "lang-ar";
-		case "bn":
-			return "lang-bn";
-		default:
-			return "lang-ltr";
-	}
-}
 
 function getExcerptInfo(content: string): {
 	isLong: boolean;
@@ -75,11 +60,13 @@ function CollectionPoemCard({
 	isOwner,
 	removing,
 	onRemove,
+	onShare,
 }: {
 	poem: Poem;
 	isOwner: boolean;
 	removing: boolean;
 	onRemove: (poemId: string) => void;
+	onShare: (poem: Poem) => void;
 }) {
 	const [expanded, setExpanded] = useState(false);
 	const dir = poemDirection(poem.language);
@@ -121,6 +108,15 @@ function CollectionPoemCard({
 					<span className="rounded-full border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium uppercase text-muted">
 						{poem.language}
 					</span>
+					{poem.status === "published" && (
+						<button
+							type="button"
+							onClick={() => onShare(poem)}
+							className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+						>
+							Share Card
+						</button>
+					)}
 					{isOwner && (
 						<button
 							type="button"
@@ -139,7 +135,12 @@ function CollectionPoemCard({
 				dir={dir}
 				className="bidi-plaintext mt-4 font-display text-xl font-semibold text-ink"
 			>
-				{poem.title}
+				<Link
+					to={`/p/${poem.id}`}
+					className="transition-colors hover:text-accent"
+				>
+					{poem.title}
+				</Link>
 			</h2>
 
 			<div
@@ -189,6 +190,7 @@ export function CollectionPage() {
 	const [showAddModal, setShowAddModal] = useState(false);
 	const [showEditModal, setShowEditModal] = useState(false);
 	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [sharePoem, setSharePoem] = useState<Poem | null>(null);
 	const [removingPoemId, setRemovingPoemId] = useState<string | null>(null);
 	const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -501,6 +503,7 @@ export function CollectionPage() {
 							isOwner={isOwner}
 							removing={removingPoemId === poem.id}
 							onRemove={(id) => void handleRemovePoem(id)}
+							onShare={(target) => setSharePoem(target)}
 						/>
 					))}
 
@@ -547,6 +550,10 @@ export function CollectionPage() {
 					}}
 					onClose={() => setShowDeleteModal(false)}
 				/>
+			)}
+
+			{sharePoem && (
+				<ShareCardModal poem={sharePoem} onClose={() => setSharePoem(null)} />
 			)}
 		</div>
 	);

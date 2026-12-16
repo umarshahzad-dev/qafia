@@ -400,7 +400,11 @@ describe("Qafia Web Shell & Routes", () => {
 				.getAttribute("href"),
 		).toBe("/register");
 		expect(within(primaryNav).getByText("Explore")).toBeTruthy();
-		expect(within(primaryNav).getByText("Write")).toBeTruthy();
+		expect(
+			within(primaryNav)
+				.getByRole("link", { name: "Write" })
+				.getAttribute("href"),
+		).toBe("/write");
 		expect(within(primaryNav).getByText("Notifications")).toBeTruthy();
 		expect(within(primaryNav).queryByText("Admin")).toBeNull();
 

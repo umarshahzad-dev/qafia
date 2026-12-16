@@ -393,6 +393,12 @@ func BuildSearchText(lang, title, content string, tags []NormalizedHashtag) stri
 	return textnorm.NormalizeSearch(lang, strings.Join(parts, " "))
 }
 
+// PreviewProsodyInput holds request fields for stateless prosody preview.
+type PreviewProsodyInput struct {
+	Language string
+	Content  string
+}
+
 // DetectLanguage runs the deterministic Unicode script detector on draft text.
 func (s *Service) DetectLanguage(text string) (DetectLanguageDTO, *platform.ErrorResponse) {
 	if utf8.RuneCountInString(text) > maxContentRunes {
@@ -407,6 +413,29 @@ func (s *Service) DetectLanguage(text string) (DetectLanguageDTO, *platform.Erro
 		Script:     det.Script,
 		Direction:  directionForLanguage(det.Language),
 	}, nil
+}
+
+// PreviewProsody validates draft text and returns deterministic prosody analysis with zero DB writes.
+func (s *Service) PreviewProsody(in PreviewProsodyInput) (prosody.Result, *platform.ErrorResponse) {
+	fields := make(map[string][]string)
+
+	lang := strings.ToLower(strings.TrimSpace(in.Language))
+	switch lang {
+	case "", textnorm.LangEN, textnorm.LangUR, textnorm.LangTR, textnorm.LangBN, textnorm.LangAR:
+	default:
+		fields["language"] = append(fields["language"], "Must be one of en, ur, tr, bn, ar.")
+	}
+
+	content := NormalizePoemContent(in.Content)
+	if utf8.RuneCountInString(content) > maxContentRunes {
+		fields["content"] = append(fields["content"], "Must be at most 15000 characters.")
+	}
+
+	if len(fields) > 0 {
+		return prosody.Result{}, platform.ValidationError("One or more fields are invalid.", fields)
+	}
+
+	return prosody.Analyze(lang, content), nil
 }
 
 // CreatePoem creates a draft poem or publishes it immediately with atomic counters and hashtags.

@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/poems/preview-prosody": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview deterministic prosody analysis on draft text */
+        post: operations["poems-preview-prosody"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/poems/{poemId}": {
         parameters: {
             query?: never;
@@ -963,6 +980,27 @@ export interface components {
              * @description File size in bytes
              */
             sizeBytes: number;
+        };
+        PreviewProsodyOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PreviewProsodyOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["Result"];
+        };
+        PreviewProsodyRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PreviewProsodyRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Draft poem content (up to 15000 chars) */
+            content: string;
+            /** @description Optional primary ISO 639-1 language code (en, ur, tr, bn, ar); auto-detected when omitted */
+            language?: string;
         };
         PrivateUserDTO: {
             avatarUrl: string | null;
@@ -1967,6 +2005,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PoemListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-preview-prosody": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewProsodyRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewProsodyOutputBody"];
                 };
             };
             /** @description Error */

@@ -9,12 +9,14 @@ import {
 	VerifyEmailPage,
 } from "./features/auth/AuthRecoveryPages";
 import { CollectionPage } from "./features/collections/CollectionPage";
+import { WritePoemPage } from "./features/editor/WritePoemPage";
 import { HomePage } from "./features/home/HomePage";
 import {
 	NotFoundPage,
 	PrivacyPage,
 	TermsPage,
 } from "./features/legal/LegalPages";
+import { PoemReaderPage } from "./features/poem/PoemReaderPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
@@ -29,6 +31,23 @@ export function AppRoutes() {
 				<Route path="/reset-password" element={<ResetPasswordPage />} />
 				<Route path="/verify-email" element={<VerifyEmailPage />} />
 				<Route path="/u/:username" element={<ProfilePage />} />
+				<Route path="/p/:poemId" element={<PoemReaderPage />} />
+				<Route
+					path="/write"
+					element={
+						<RequireAuth>
+							<WritePoemPage />
+						</RequireAuth>
+					}
+				/>
+				<Route
+					path="/write/:poemId"
+					element={
+						<RequireAuth>
+							<WritePoemPage />
+						</RequireAuth>
+					}
+				/>
 				<Route path="/collections/:collectionId" element={<CollectionPage />} />
 				<Route
 					path="/settings"
