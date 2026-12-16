@@ -1,0 +1,189 @@
+[
+  {
+    "id": "en-01",
+    "title": "Evening Over Water",
+    "language": "en",
+    "content": "The silver moon begins to rise\nAcross the quiet evening sea,\nA gentle whisper in the skies\nAwakens all the sleeping tree.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "en-02",
+    "title": "Winter Lantern",
+    "language": "en",
+    "content": "The lantern burns against the night,\nIts golden flame is pure and white.\nThe frozen river drifts below,\nBeneath a veil of falling snow.",
+    "expected": {
+      "rhymeScheme": "AABB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "en-03",
+    "title": "Distant Shore",
+    "language": "en",
+    "content": "I walked along the silent sand\nAnd watched the tide recede,\nA fading echo from the land\nWhere lonely rivers speed.\n\nThe harbor bells begin to chime\nAbove the darkened bay,\nRemembering a gentler time\nBefore we sailed away.",
+    "expected": {
+      "rhymeScheme": "ABAB CDCD",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme"
+    }
+  },
+  {
+    "id": "en-04",
+    "title": "Rain on Glass",
+    "language": "en",
+    "content": "A sudden drop upon the pane\nMarks out the coming storm,\nA quiet song of summer rain\nWhile candlelights stay warm.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme"
+    }
+  },
+  {
+    "id": "en-05",
+    "title": "The Old Stone Wall",
+    "language": "en",
+    "content": "Beside the meadow stands a stone\nThat weathered frost and gale,\nNow moss has claimed it as its own\nAlong the quiet trail.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme"
+    }
+  },
+  {
+    "id": "en-06",
+    "title": "Two Roads",
+    "language": "en",
+    "content": "The morning sun is warm and bright,\nIt fills the valley with its light.\n\nThe birds awaken in the sky,\nAnd lift their wings to soar on high.",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "couplet",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "en-07",
+    "title": "The Broken Clock",
+    "language": "en",
+    "content": "In the dust of the silent room,\nThe hands have ceased to keep their time,\nYet shadows weave upon the loom\nA memory in measured rhyme.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "en-08",
+    "title": "Sonnet of Returning Light",
+    "language": "en",
+    "content": "When twilight settles softly on the hill\nAnd gathers every shadow to its breast,\nThe restless wind at last is growing still\nAnd calls the weary traveler to rest.\n\nNo lantern shines along the narrow lane,\nNo footstep echoes through the cedar trees,\nYet hope survives the winter and the rain\nAnd rides upon the whisper of the breeze.\n\nFor though the night be long and deeply cold\nAnd stars lie hidden far beyond our sight,\nThe eastern sky remembers gleams of gold\nAnd waits to wake the morning with its light.\n\nSo keep the ember burning in your heart,\nUntil the dark and lonely hours depart.",
+    "expected": {
+      "rhymeScheme": "ABAB CDCD EFEF GG",
+      "formHint": "sonnet",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "10"
+    }
+  },
+  {
+    "id": "en-09",
+    "title": "Ballad Fragment",
+    "language": "en",
+    "content": "She stood beside the open door\nAnd looked across the sea,\nShe heard the distant thunder roar\nAnd whispered unto me.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme"
+    }
+  },
+  {
+    "id": "en-10",
+    "title": "The Baker of Kent",
+    "language": "en",
+    "content": "There once was a baker from Kent,\nWhose loaves were uniquely well bent,\nHe shaped them like stars,\nAnd sold them in jars,\nTill all of his flour was spent.",
+    "expected": {
+      "rhymeScheme": "AABBA",
+      "formHint": "limerick",
+      "meterSystem": "syllable_rhyme"
+    }
+  },
+  {
+    "id": "en-11",
+    "title": "Autumn Haiku",
+    "language": "en",
+    "content": "Crisp leaves softly fall\nDrifting over quiet stones\nFrost greets early dawn",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "haiku",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "haiku"
+    }
+  },
+  {
+    "id": "en-12",
+    "title": "Enclosed Garden",
+    "language": "en",
+    "content": "Beyond the iron garden gate\nWhere silver willows gently sway,\nThe quiet sparrows sing and play,\nAnd evening shadows linger late.",
+    "expected": {
+      "rhymeScheme": "ABBA",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  },
+  {
+    "id": "en-13",
+    "title": "Unrhymed Harbor",
+    "language": "en",
+    "content": "Rust clings to the mooring chains\nwhile gulls wheel above the wooden pier.\nSalt dries on the fisherman's sleeve,\nand an empty bucket rolls across the planks.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "en-14",
+    "title": "Train Platform",
+    "language": "en",
+    "content": "A suitcase waits beside the bench.\nSteam curls beneath the tall station roof,\nvanishing into cold winter air\nbefore the clock strikes.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "en-15",
+    "title": "Kitchen Morning",
+    "language": "en",
+    "content": "Coffee cools beside a folded letter\non the scratched oak table.\nSunlight reaches the porcelain cup\nand turns the dust motes amber.",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "en-16",
+    "title": "The Silver Word",
+    "language": "en",
+    "content": "I heard a small and gentle bird\nSing softly from the cedar tree,\nAnd every quiet spoken word\nBrought back a distant memory.",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "quatrain",
+      "meterSystem": "syllable_rhyme",
+      "meterPattern": "8"
+    }
+  }
+]

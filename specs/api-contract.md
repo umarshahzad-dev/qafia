@@ -202,14 +202,18 @@
 
 ```json
 // Prosody object returned inside PoemDTO (computed synchronously in internal/prosody)
+// Optional fields: formHint, radif, qafiaStems, isMatla (ur), redif, uyakStems (tr),
+// meter.pattern, meter.caesura, meter.syllablesPerLine.
 {
   "prosodyResult": {
     "language": "ur",
     "lineCount": 6,
     "stanzaCount": 3,
     "rhymeScheme": "AA BA CA",
+    "formHint": "ghazal",
     "radif": "ہے",
     "qafiaStems": ["دل", "محفل", "ساحل"],
+    "isMatla": true,
     "meter": { "system": "radif_qafia", "syllablesPerLine": [14, 14, 13, 14, 14, 14] }
   }
 }

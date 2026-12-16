@@ -1,0 +1,199 @@
+[
+  {
+    "id": "bn-01",
+    "title": "কপোতাক্ষ স্মৃতি",
+    "language": "bn",
+    "content": "সতত, হে নদ, তুমি পড় মোর মনে\nসতত তোমার কথা ভাবি এ বিরলে\nসতত যেমতি লোক নিশার স্বপনে\nশোনে মায়া-মন্ত্রধ্বনি তব কলকলে",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "payar",
+      "meterSystem": "matra",
+      "meterPattern": "payar",
+      "caesura": "8+6"
+    }
+  },
+  {
+    "id": "bn-02",
+    "title": "বঙ্গভাণ্ডার",
+    "language": "bn",
+    "content": "হে বঙ্গ, ভাণ্ডারে তব বিবিধ রতন\nতা সবে, অবোধ আমি, অবহেলা করি\nপর-ধন-লোভে মত্ত, করিনু ভ্রমণ\nপরদেশে, ভিক্ষাবৃত্তি কুক্ষণে আচরি",
+    "expected": {
+      "rhymeScheme": "ABAB",
+      "formHint": "payar",
+      "meterSystem": "matra",
+      "meterPattern": "payar",
+      "caesura": "8+6"
+    }
+  },
+  {
+    "id": "bn-03",
+    "title": "বসন্তের গান",
+    "language": "bn",
+    "content": "দক্ষিণ বাতাস আজি বহে ধীরে ধীরে\nনতুন পাতার দোলা লাগে নদী তীরে\n\nপাখিরা গাহিছে গান প্রভাত বেলাতে\nফুলেরা ফুটিয়া উঠে আপন খেলাতে",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "payar",
+      "meterSystem": "matra",
+      "meterPattern": "payar",
+      "caesura": "8+6"
+    }
+  },
+  {
+    "id": "bn-04",
+    "title": "সন্ধ্যার নদী",
+    "language": "bn",
+    "content": "সাঁঝের আকাশ রাঙা পশ্চিম গগনে\nধীরে ধীরে তরী চলে নীরব পবনে\nজলের উপরে ভাসে সোনার যে আলো\nশান্ত মনে জাগে আজি কত লাগে ভালো",
+    "expected": {
+      "rhymeScheme": "AABB",
+      "formHint": "payar",
+      "meterSystem": "matra",
+      "meterPattern": "payar",
+      "caesura": "8+6"
+    }
+  },
+  {
+    "id": "bn-05",
+    "title": "মেঘের ছায়া",
+    "language": "bn",
+    "content": "কালো মেঘ জমে আজি আকাশের কোণে\nকত শত কথা জাগে আমার এই মনে\nবৃষ্টি নামিবে যেন সবুজ ধরণী\nভাসিয়া চলিবে জলে ছোট সেই তরণী",
+    "expected": {
+      "rhymeScheme": "AABB",
+      "formHint": "payar",
+      "meterSystem": "matra",
+      "meterPattern": "payar",
+      "caesura": "8+6"
+    }
+  },
+  {
+    "id": "bn-06",
+    "title": "ত্রিপদী প্রভাত",
+    "language": "bn",
+    "content": "প্রভাত বেলায়\nশিশির খেলায়\nজেগে ওঠে সবুজ বন\n\nপাখির গানে\nনতুন প্রাণে\nভরে ওঠে মোদের মন",
+    "expected": {
+      "rhymeScheme": "AAB CCB",
+      "formHint": "tripadi",
+      "meterSystem": "matra",
+      "meterPattern": "tripadi"
+    }
+  },
+  {
+    "id": "bn-07",
+    "title": "দীর্ঘ ত্রিপদী",
+    "language": "bn",
+    "content": "সকালের আলো, লাগে বড় ভালো, জেগে ওঠে প্রাণ মন\nবনের মাঝারে, নদীর কিনারে, বইছে মধুর পবন",
+    "expected": {
+      "rhymeScheme": "AA",
+      "formHint": "tripadi",
+      "meterSystem": "matra",
+      "meterPattern": "tripadi"
+    }
+  },
+  {
+    "id": "bn-08",
+    "title": "শীতের ত্রিপদী",
+    "language": "bn",
+    "content": "কুয়াশা ঢাকা\nশীতের আঁকা\nসকালের ওই শান্ত ঘাট\n\nনদীর পাড়ে\nরোদের ধারে\nখুলে যায় সোনার কপাট",
+    "expected": {
+      "rhymeScheme": "AAB CCB",
+      "formHint": "tripadi",
+      "meterSystem": "matra",
+      "meterPattern": "tripadi"
+    }
+  },
+  {
+    "id": "bn-09",
+    "title": "অক্ষরবৃত্ত আট",
+    "language": "bn",
+    "content": "নীল আকাশের নিচে\nমাটির অনেক কাছে\nসবুজ ঘাসের বুকে\nশিশির জমে আছে",
+    "expected": {
+      "rhymeScheme": "ABCB",
+      "formHint": "aksharbritta",
+      "meterSystem": "matra",
+      "meterPattern": "aksharbritta"
+    }
+  },
+  {
+    "id": "bn-10",
+    "title": "অক্ষরবৃত্ত দশ",
+    "language": "bn",
+    "content": "রাতের আকাশে জ্বলে তারা\nজোছনার আলো বাঁধনহারা\nবাতাসে ভাসে ফুলের সুবাস\nজেগে থাকে শুধু নদীর ধারা",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "aksharbritta",
+      "meterSystem": "matra",
+      "meterPattern": "aksharbritta"
+    }
+  },
+  {
+    "id": "bn-11",
+    "title": "অক্ষরবৃত্ত বারো",
+    "language": "bn",
+    "content": "হৃদয়ে বাজে আজি সুরের বাঁশি\nতোমার প্রেমে আমি ভাসিয়া আসি\n\nমেঘের দেশে ওড়ে মনের পাখি\nস্বপ্ন দিয়ে তব ছবিটি আঁকি",
+    "expected": {
+      "rhymeScheme": "AA BB",
+      "formHint": "aksharbritta",
+      "meterSystem": "matra",
+      "meterPattern": "aksharbritta"
+    }
+  },
+  {
+    "id": "bn-12",
+    "title": "বর্ষার দিন",
+    "language": "bn",
+    "content": "অবিরাম ঝরে পড়ে বরষার জল\nটিনের চালেতে বাজে নূপুরের বল\nকদমের গন্ধে ভরে ওঠে ঘাট\nভেজা ঘাসে ডুবে যায় দূরের ওই মাঠ",
+    "expected": {
+      "rhymeScheme": "AABB",
+      "formHint": "aksharbritta",
+      "meterSystem": "matra",
+      "meterPattern": "aksharbritta"
+    }
+  },
+  {
+    "id": "bn-13",
+    "title": "মুক্তছন্দ এক",
+    "language": "bn",
+    "content": "জানালার পাশে বসে থাকা বিকেল\nধীরে ধীরে ডুবে যায় কংক্রিটের আড়ালে\nকোনো এক অজানা ট্রেনের হুইসেল শোনা যায় দূরে\nআর টেবিলের ওপর খোলা থাকে পুরোনো ডায়েরি",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "matra",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "bn-14",
+    "title": "মুক্তছন্দ দুই",
+    "language": "bn",
+    "content": "রাস্তার ধারে জমে থাকা বৃষ্টির জল\nপ্রতিফলিত করে নিওন আলোর ছায়া\nপায়ে হেঁটে ঘরে ফেরে ক্লান্ত মানুষ\nহাতে থাকে একমুঠো বাজারের থলে",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "matra",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "bn-15",
+    "title": "মুক্তছন্দ তিন",
+    "language": "bn",
+    "content": "পুরোনো বটগাছের ছায়ায়\nএকটি পাখি চুপচাপ বসে আছে\nবাতাস থেমে গেছে দুপুরের রোদে\nসারা গ্রাম যেন ঘুমিয়ে পড়েছে",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "matra",
+      "meterPattern": "free"
+    }
+  },
+  {
+    "id": "bn-16",
+    "title": "মুক্তছন্দ চার",
+    "language": "bn",
+    "content": "চায়ের কাপে ধোঁয়া ওঠে সকাল বেলা\nসংবাদপত্রের পাতা উল্টে যায় হাওয়ায়\nকেউ একজন ডাক দিয়ে যায় গলির মোড়ে\nশুরু হয় আরও একটি সাধারণ দিন",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "matra",
+      "meterPattern": "free"
+    }
+  }
+]
