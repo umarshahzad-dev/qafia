@@ -2,13 +2,14 @@
 
 ## Assumptions
 - **Zero schema changes:** All required tables (`follows`, `blocks`, `poem_likes`, `reposts`, `comments`, `comment_likes`, `reports`) and partial/composite indexes already exist from M0-2 (`specs/data-model.md`). No new SQL migrations are needed.
-- **Shared pagination schema:** Move `PaginationDTO`, `Cursor`, `EncodeCursor`, `DecodeCursor`, and `ValidatePageLimit` into `apps/api/internal/platform/pagination.go` (and type-alias/re-export in `internal/poems`) so Huma emits a single `PaginationDTO` OpenAPI schema across `poems`, `collections`, and `social`.
+- **Shared pagination schema:** Move `PaginationDTO`, `Cursor`, `EncodeCursor`, `DecodeCursor`, `DefaultPageLimit`, `MaxPageLimit`, and `ValidatePageLimit` into `apps/api/internal/platform/pagination.go` (preserving the exact `base64.RawURLEncoding` JSON `{"ts":"<RFC3339Nano>","id":"<uuid>"}` wire format from `internal/poems/cursor.go`, and type-alias/re-export in `internal/poems`) so Huma emits a single `PaginationDTO` OpenAPI schema across `poems`, `collections`, `social`, `discovery`, `notifications`, and `ai`. Use `< (cursor_ts, cursor_id)` on `DESC` lists (`followers`, `following`, `blocks`) and `> (cursor_ts, cursor_id)` on `ASC` lists (`comments`, `replies`).
+- **Canonical bidirectional block SQL rule:** Every `OptionalAuth` / `Auth` query and mutation enforces `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $viewer_id AND b.blocked_id = $other_user_id) OR (b.blocker_id = $other_user_id AND b.blocked_id = $viewer_id))` (guarded by `$viewer_id IS NULL OR ...` on `OptionalAuth`, and `c.is_deleted_author = TRUE OR ...` for nullable `comments.author_id`). Comment thread reads and mutations (`GET/POST /poems/{poemId}/comments`, `GET /comments/{commentId}/replies`, `PATCH/DELETE /comments/{commentId}`, `POST/DELETE /comments/{commentId}/like`) check active status + non-hidden + bidirectional block against **both** the poem author (`p.author_id`) and any non-null comment/parent author (`c.author_id`, `parent.author_id`), and omit `replyToUser` (`null`) if `reply_to_user_id` is suspended or bidirectionally blocked with the viewer.
 - **Self-action & block visibility errors:** Self-follow and self-block return `403 FORBIDDEN`; self-report (`targetType = "user"`) returns `422 VALIDATION_ERROR` (`fields.targetId`). Missing, suspended, unpublished/hidden, or bidirectionally blocked targets return `404 NOT_FOUND` on all reads and social mutations (follow/unfollow, like/unlike, repost/unrepost, comment reads/writes/likes) to avoid leaking block status.
 - **Unblock idempotency:** `DELETE /api/v1/users/{userId}/block` deletes `(actor, target)` and returns `200 OK` `{ blocked: false }` even if no block row existed (prevents stale-UI errors).
 - **Reporting blocked targets:** `POST /api/v1/reports` validates target existence and public visibility (`active` user, `published` non-hidden poem, non-hidden non-anonymized comment on a published poem) without blocking reports when the reporter has already blocked the target.
 - **Deadlock-free dual-user locking:** Any transaction mutating two `users` rows (`follow`, `unfollow`, `block`) locks both user rows in deterministic ascending UUID order (`ORDER BY id ASC FOR UPDATE`) before touching `follows`/`blocks` and updating `followers_count`/`following_count`.
 - **Comment anonymization count rule:** Consistent with `specs/data-model.md` §7.2 and M1-1b `auth.sql`, anonymizing a top-level comment with replies (`parent_id IS NULL AND replies_count > 0`) sets `author_id = NULL`, `is_deleted_author = TRUE`, `content = '[deleted]'`, clears its `comment_likes` and resets `likes_count = 0`, and keeps `poems.comments_count` unchanged. Hard-deleting a leaf top-level comment decrements `poems.comments_count` by 1; hard-deleting a reply decrements both parent `comments.replies_count` and `poems.comments_count` by 1.
-- **No notifications yet:** Notification writes, 24h Redis dedupe, and SSE fan-out belong strictly to M1-7a and are not stubbed here.
+- **No notifications yet (M1-7a hook readiness):** Notification writes, 24h Redis dedupe, and SSE fan-out belong strictly to M1-7a and are not stubbed here. `GetPoemForSocialAction` and comment queries include `p.id`, `p.author_id`, and `p.title`, and `InsertFollow` / `InsertPoemLike` / `InsertRepost` / `InsertCommentLike` return whether a row was newly inserted (`inserted == 1`) so M1-7a can attach `WithEmitter` cleanly after SQL commit without refactoring transaction queries.
 
 ## Requirements
 
@@ -46,11 +47,21 @@
      - Atomic `InsertBlock`, `DeleteBlock`, `ListBlockedUsersByBlocker`.
      - Report target existence checks (`CheckReportableUser`, `CheckReportablePoem`, `CheckReportableComment`) and `CreateReport`.
    - Run `sqlc generate` (via `make gen` after route registration).
-3. **Social domain service (`apps/api/internal/social/`):**
-   - Create `apps/api/internal/social/types.go` (`UserSummaryDTO`, `FollowStateDTO`, `LikeStateDTO`, `RepostStateDTO`, `BlockStateDTO`, `BlockedUserDTO`, `CommentUserDTO`, `CommentDTO`, `ReportDTO`, list results, inputs, validation helpers).
+3. **Social domain service & locked DTO/OperationID contract (`apps/api/internal/social/`):**
+   - Create `apps/api/internal/social/types.go` using `platform.PaginationDTO` and exact JSON contracts:
+     - `UserSummaryDTO`: `{ id, username, displayName, avatarUrl, bio, primaryLanguage, isFollowing }`
+     - `FollowStateDTO`: `{ following, followersCount }`
+     - `LikeStateDTO`: `{ liked, likesCount }`
+     - `RepostStateDTO`: `{ reposted, repostsCount }`
+     - `BlockStateDTO`: `{ blocked }`
+     - `BlockedUserDTO`: `{ id, username, displayName, avatarUrl, blockedAt }` (`id` = blocked user's UUID; `blockedAt` = `blocks.created_at`)
+     - `CommentUserDTO`: `{ id, username, displayName, avatarUrl }`
+     - `CommentDTO`: `{ id, poemId, author, parentId, replyToUser, content, isDeletedAuthor, likesCount, repliesCount, isLiked, createdAt, updatedAt }` (`author` and `replyToUser` are `*CommentUserDTO`)
+     - `ReportDTO`: `{ id, targetType, targetId, reason, details, status, createdAt }`
+     - Request bodies: `CreateCommentRequestBody { content, parentId? }`, `UpdateCommentRequestBody { content }`, `CreateReportRequestBody { targetType, targetId, reason, details? }`.
    - Create `apps/api/internal/social/service.go` (Follow, Unfollow, ListFollowers, ListFollowing, LikePoem, UnlikePoem, RepostPoem, UnrepostPoem, BlockUser, UnblockUser, ListBlockedUsers, CreateReport).
    - Create `apps/api/internal/social/comments.go` (ListPoemComments, ListCommentReplies, CreateComment with depth-2 flattening, EditComment, DeleteComment with leaf-delete vs anonymize, LikeComment, UnlikeComment).
-   - Create `apps/api/internal/social/handler.go` (`RegisterRoutes` registering all 19 Huma operations with exact HTTP statuses, auth middlewares, and `RateLimitSocialWrite` / `RateLimitRead`).
+   - Create `apps/api/internal/social/handler.go` (`RegisterRoutes` registering all 19 Huma operations with exact `OperationID`s: `users-follow`, `users-unfollow`, `users-list-followers`, `users-list-following`, `poems-like`, `poems-unlike`, `poems-repost`, `poems-unrepost`, `poems-list-comments`, `poems-create-comment`, `comments-list-replies`, `comments-update`, `comments-delete`, `comments-like`, `comments-unlike`, `users-block`, `users-unblock`, `users-list-blocks`, `reports-create`, plus exact HTTP statuses, auth middlewares, and `RateLimitSocialWrite` / `RateLimitRead`).
 4. **API wiring, codegen & client aliases:**
    - Wire `social.NewService` and `social.RegisterRoutes` in `apps/api/cmd/api/main.go` (both `run` and `exportOpenAPI`).
    - Run `make gen` to regenerate `apps/api/internal/db/`, `apps/api/openapi.yaml`, and `packages/api-client/src/schema.d.ts`.
