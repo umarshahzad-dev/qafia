@@ -21,7 +21,9 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../../App";
 import { AppProviders } from "../../app/providers";
-import { draftStorageKey } from "./draftStorage";
+import { draftStorageKey, writeDraftBackup } from "./draftStorage";
+
+const DEFAULT_USER_ID = "0194f2a8-1b2c-7d3e-8f4a-5b6c7d8e9f01";
 
 const SAMPLE_LANGUAGES: Language[] = [
 	{ code: "en", name: "English", nativeName: "English", direction: "ltr" },
@@ -347,7 +349,9 @@ describe("RTL Poem Editor (/write & /write/:poemId)", () => {
 
 		await waitFor(() => {
 			expect(
-				window.sessionStorage.getItem(draftStorageKey(undefined)),
+				window.sessionStorage.getItem(
+					draftStorageKey(DEFAULT_USER_ID, undefined),
+				),
 			).toContain("Midnight Verse");
 		});
 
@@ -375,7 +379,9 @@ describe("RTL Poem Editor (/write & /write/:poemId)", () => {
 			await screen.findByRole("button", { name: "Discard backup" }),
 		);
 		expect(
-			window.sessionStorage.getItem(draftStorageKey(undefined)),
+			window.sessionStorage.getItem(
+				draftStorageKey(DEFAULT_USER_ID, undefined),
+			),
 		).toBeNull();
 	});
 
@@ -481,8 +487,113 @@ describe("RTL Poem Editor (/write & /write/:poemId)", () => {
 			),
 		).toBeTruthy();
 		expect(
-			window.sessionStorage.getItem(draftStorageKey(undefined)),
+			window.sessionStorage.getItem(
+				draftStorageKey(DEFAULT_USER_ID, undefined),
+			),
 		).toBeNull();
+	});
+
+	it("F-10/F-11/F-17: scopes drafts by userId, seeds poem cache on draft create, applies lang-ur on Urdu title, and aborts submit on invalid hashtag", async () => {
+		const otherUserId = "0194f2a8-9999-7d3e-8f4a-5b6c7d8e9999";
+		writeDraftBackup(otherUserId, undefined, {
+			title: "Other User Secret Draft",
+			content: "Private lines from another account",
+			language: "en",
+			secondaryLanguages: [],
+			hashtags: [],
+			dirOverride: null,
+		});
+
+		const createdDraft = makePoem({
+			id: "0194f2a8-f010-7d3e-8f4a-5b6c7d8e9f99",
+			title: "شام غزل",
+			content: "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے",
+			language: "ur",
+			status: "draft",
+		});
+
+		let createCalls = 0;
+		const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+			const url = requestUrl(input);
+			const method = requestMethod(input, init);
+			if (url.endsWith("/api/v1/languages")) {
+				return jsonResponse({ data: SAMPLE_LANGUAGES });
+			}
+			if (url.endsWith("/api/v1/poems") && method === "POST") {
+				createCalls += 1;
+				return jsonResponse({ data: createdDraft }, 201);
+			}
+			if (
+				url.endsWith(`/api/v1/poems/${createdDraft.id}`) &&
+				method === "GET"
+			) {
+				return jsonResponse({ data: createdDraft });
+			}
+			return errorResponse("NOT_FOUND", "Not found", 404);
+		});
+
+		const client = createApiClient("http://localhost:8080/api/v1", {
+			fetch: fetchMock,
+		});
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+
+		render(
+			<AppProviders
+				queryClient={qc}
+				apiClient={client}
+				initialSession={makeSession()}
+				skipInitialRefresh
+			>
+				<MemoryRouter initialEntries={["/write"]}>
+					<LocationProbe />
+					<AppRoutes />
+				</MemoryRouter>
+			</AppProviders>,
+		);
+
+		const titleInput = (await screen.findByLabelText(
+			"Title",
+		)) as HTMLInputElement;
+		// User A must NOT see User B's draft restore banner
+		expect(
+			screen.queryByText("Unsaved draft found in this session"),
+		).toBeNull();
+
+		// Switch language to Urdu -> title input uses lang-ur font class (F-11)
+		fireEvent.change(screen.getByLabelText("Primary language"), {
+			target: { value: "ur" },
+		});
+		expect(titleInput.className).toContain("lang-ur");
+
+		fireEvent.change(titleInput, { target: { value: createdDraft.title } });
+		fireEvent.change(screen.getByLabelText("Poem body"), {
+			target: { value: createdDraft.content },
+		});
+
+		// F-17: invalid hashtag token in input aborts submit without calling POST /api/v1/poems
+		const hashtagInput = screen.getByLabelText(/Hashtags/i);
+		fireEvent.change(hashtagInput, { target: { value: "invalid tag" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+		expect(
+			await screen.findByText(/Hashtags cannot contain spaces or #/i),
+		).toBeTruthy();
+		expect(createCalls).toBe(0);
+
+		// Fix hashtag and save draft -> seeds ["poem", created.id, user.id] cache before navigating
+		fireEvent.change(hashtagInput, { target: { value: "ghazal" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+		await waitFor(() => {
+			expect(screen.getByTestId("location-probe").textContent).toBe(
+				`/write/${createdDraft.id}`,
+			);
+		});
+		expect(createCalls).toBe(1);
+		expect(qc.getQueryData(["poem", createdDraft.id, DEFAULT_USER_ID])).toEqual(
+			createdDraft,
+		);
 	});
 
 	it("loads /write/:poemId, guards non-owner edits, patches edits, and filters DraftsDrawer", async () => {

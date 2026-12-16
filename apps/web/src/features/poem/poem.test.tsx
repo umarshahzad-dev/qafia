@@ -21,6 +21,11 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../../App";
 import { AppProviders } from "../../app/providers";
+import {
+	renderPoemCardToCanvas,
+	waitForPoemFonts,
+} from "../../shared/poemCardCanvas";
+import { draftStorageKey, writeDraftBackup } from "../editor/draftStorage";
 
 const SAMPLE_LANGUAGES: Language[] = [
 	{ code: "en", name: "English", nativeName: "English", direction: "ltr" },
@@ -413,7 +418,18 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 		expect(await screen.findByText("Poem archived.")).toBeTruthy();
 
-		// Delete modal -> redirect to profile
+		// Seed a user-scoped draft backup to verify F-10 purge on poem delete
+		const ownerId = currentPoem.author.id;
+		writeDraftBackup(ownerId, currentPoem.id, {
+			title: "Stale Draft",
+			content: "Should be purged on poem delete",
+			language: "ur",
+			secondaryLanguages: [],
+			hashtags: [],
+			dirOverride: null,
+		});
+
+		// Delete modal -> redirect to profile & purge draft backup
 		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 		const dialog = await screen.findByRole("dialog");
 		fireEvent.click(
@@ -424,6 +440,9 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 				"/u/mir_taqi",
 			);
 		});
+		expect(
+			window.sessionStorage.getItem(draftStorageKey(ownerId, currentPoem.id)),
+		).toBeNull();
 	});
 
 	it("opens ShareCardModal, toggles 1080x1350 / 1200x630 and Parchment / Charcoal Ink, caps excerpt at 12 lines, and downloads PNG", async () => {
@@ -497,7 +516,7 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 		fireEvent.change(endInput, { target: { value: "16" } });
 		expect(endInput.value).toBe("12");
 
-		// Download PNG
+		// Download PNG (F-16: revokeObjectURL deferred via setTimeout 1000ms)
 		fireEvent.click(
 			within(dialog).getByRole("button", { name: "Download PNG" }),
 		);
@@ -505,8 +524,93 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 			expect(toBlobSpy).toHaveBeenCalled();
 			expect(createUrlSpy).toHaveBeenCalled();
 			expect(clickSpy).toHaveBeenCalled();
-			expect(revokeUrlSpy).toHaveBeenCalledWith("blob:qafia-card");
 		});
+		expect(revokeUrlSpy).not.toHaveBeenCalled();
+		await waitFor(
+			() => {
+				expect(revokeUrlSpy).toHaveBeenCalledWith("blob:qafia-card");
+			},
+			{ timeout: 2000 },
+		);
+	});
+
+	it("F-11: waitForPoemFonts passes sample text + weights, Urdu canvas title uses >=2.0 line-height, and DOM non-Latin titles use poemFontClass", async () => {
+		const loadMock = vi.fn().mockResolvedValue([]);
+		const origFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+		Object.defineProperty(document, "fonts", {
+			configurable: true,
+			value: { load: loadMock, ready: Promise.resolve() },
+		});
+		try {
+			await waitForPoemFonts("ur", "شام غزل دل کی بات");
+			expect(loadMock).toHaveBeenCalledWith(
+				'600 42px "Noto Nastaliq Urdu", serif',
+				"شام غزل دل کی بات",
+			);
+			expect(loadMock).toHaveBeenCalledWith(
+				'400 32px "Noto Nastaliq Urdu", serif',
+				"شام غزل دل کی بات",
+			);
+			expect(loadMock).toHaveBeenCalledWith(
+				'600 24px "Manrope"',
+				"شام غزل دل کی بات",
+			);
+		} finally {
+			if (origFonts) {
+				Object.defineProperty(document, "fonts", origFonts);
+			} else {
+				Reflect.deleteProperty(document, "fonts");
+			}
+		}
+
+		// Verify Urdu canvas title line spacing >= 2.0 * titleFontSize (42px -> >= 84px)
+		const fillTextCalls: Array<{ text: string; y: number }> = [];
+		const mockCtx = {
+			fillStyle: "",
+			strokeStyle: "",
+			lineWidth: 1,
+			font: "",
+			textBaseline: "top",
+			direction: "ltr",
+			textAlign: "left",
+			fillRect: vi.fn(),
+			strokeRect: vi.fn(),
+			fillText: vi.fn((text: string, _x: number, y: number) => {
+				fillTextCalls.push({ text, y });
+			}),
+			measureText: vi.fn((text: string) => ({ width: text.length * 40 })),
+		};
+		const canvas = document.createElement("canvas");
+		vi.spyOn(canvas, "getContext").mockReturnValue(
+			mockCtx as unknown as CanvasRenderingContext2D,
+		);
+		renderPoemCardToCanvas(canvas, {
+			title: "شام غزل اور دل کی باتیں لمبا عنوان",
+			lines: ["دل کی بات لبوں پر ہے"],
+			language: "ur",
+			authorDisplayName: "Mir Taqi",
+			authorUsername: "mir_taqi",
+			aspect: "portrait",
+			theme: "parchment",
+		});
+		expect(fillTextCalls.length).toBeGreaterThanOrEqual(2);
+		const firstY = fillTextCalls[0]?.y ?? 0;
+		const secondY = fillTextCalls[1]?.y ?? 0;
+		expect(secondY - firstY).toBeGreaterThanOrEqual(84);
+
+		// Verify DOM title in reader uses lang-ur for Urdu
+		const urPoem = makePoem({ language: "ur", title: "شام غزل" });
+		const client = createApiClient("http://localhost:8080/api/v1", {
+			fetch: vi.fn<typeof fetch>((input) => {
+				if (requestUrl(input).endsWith("/api/v1/languages")) {
+					return Promise.resolve(jsonResponse({ data: SAMPLE_LANGUAGES }));
+				}
+				return Promise.resolve(jsonResponse({ data: urPoem }));
+			}),
+		});
+		renderAt(`/p/${urPoem.id}`, client);
+		const heading = await screen.findByRole("heading", { name: "شام غزل" });
+		expect(heading.className).toContain("lang-ur");
 	});
 
 	it("renders ProfilePoemsTab with language filtering, links to /p/:poemId, and links CollectionPoemCard titles to /p/:poemId", async () => {

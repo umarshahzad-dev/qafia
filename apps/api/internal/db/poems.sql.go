@@ -103,17 +103,23 @@ func (q *Queries) CreatePoem(ctx context.Context, arg CreatePoemParams) (Poem, e
 	return i, err
 }
 
-const decrementCollectionsPoemsCountForPoem = `-- name: DecrementCollectionsPoemsCountForPoem :exec
+const decrementCollectionsPoemsCountByIDs = `-- name: DecrementCollectionsPoemsCountByIDs :exec
+WITH locked AS (
+    SELECT id
+    FROM collections
+    WHERE id = ANY($1::uuid[])
+    ORDER BY id
+    FOR UPDATE
+)
 UPDATE collections c
 SET poems_count = GREATEST(c.poems_count - 1, 0),
     updated_at  = NOW()
-FROM collection_poems cp
-WHERE cp.collection_id = c.id
-  AND cp.poem_id = $1
+FROM locked
+WHERE c.id = locked.id
 `
 
-func (q *Queries) DecrementCollectionsPoemsCountForPoem(ctx context.Context, poemID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, decrementCollectionsPoemsCountForPoem, poemID)
+func (q *Queries) DecrementCollectionsPoemsCountByIDs(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, decrementCollectionsPoemsCountByIDs, ids)
 	return err
 }
 
@@ -127,6 +133,32 @@ WHERE id = $1
 func (q *Queries) DecrementUserPoemsCount(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, decrementUserPoemsCount, id)
 	return err
+}
+
+const deleteCollectionPoemsByPoemID = `-- name: DeleteCollectionPoemsByPoemID :many
+DELETE FROM collection_poems
+WHERE poem_id = $1
+RETURNING collection_id
+`
+
+func (q *Queries) DeleteCollectionPoemsByPoemID(ctx context.Context, poemID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteCollectionPoemsByPoemID, poemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var collection_id uuid.UUID
+		if err := rows.Scan(&collection_id); err != nil {
+			return nil, err
+		}
+		items = append(items, collection_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deletePoemByID = `-- name: DeletePoemByID :exec
@@ -147,6 +179,25 @@ WHERE poem_id = $1
 func (q *Queries) DeletePoemHashtags(ctx context.Context, poemID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deletePoemHashtags, poemID)
 	return err
+}
+
+const getHashtagByNormalizedTag = `-- name: GetHashtagByNormalizedTag :one
+SELECT id, normalized_tag, display_tag
+FROM hashtags
+WHERE normalized_tag = $1
+`
+
+type GetHashtagByNormalizedTagRow struct {
+	ID            uuid.UUID
+	NormalizedTag string
+	DisplayTag    string
+}
+
+func (q *Queries) GetHashtagByNormalizedTag(ctx context.Context, normalizedTag string) (GetHashtagByNormalizedTagRow, error) {
+	row := q.db.QueryRow(ctx, getHashtagByNormalizedTag, normalizedTag)
+	var i GetHashtagByNormalizedTagRow
+	err := row.Scan(&i.ID, &i.NormalizedTag, &i.DisplayTag)
+	return i, err
 }
 
 const getPoemByIDForUpdate = `-- name: GetPoemByIDForUpdate :one
@@ -960,8 +1011,7 @@ func (q *Queries) UpdatePoemStatus(ctx context.Context, arg UpdatePoemStatusPara
 const upsertHashtag = `-- name: UpsertHashtag :one
 INSERT INTO hashtags (id, normalized_tag, display_tag)
 VALUES ($1, $2, $3)
-ON CONFLICT (normalized_tag)
-DO UPDATE SET normalized_tag = EXCLUDED.normalized_tag
+ON CONFLICT (normalized_tag) DO NOTHING
 RETURNING id, normalized_tag, display_tag
 `
 

@@ -329,6 +329,7 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
 	const apiClient = useApiClient();
+	const { clearSession } = useAuth();
 	const [searchParams] = useSearchParams();
 	const token = searchParams.get("token")?.trim() ?? "";
 
@@ -369,6 +370,7 @@ export function ResetPasswordPage() {
 				},
 			});
 			if (result.data?.data?.reset) {
+				clearSession();
 				setResetComplete(true);
 				return;
 			}

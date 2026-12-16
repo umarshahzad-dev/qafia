@@ -139,14 +139,31 @@ UPDATE users
 SET cover_media_id = $2, updated_at = NOW()
 WHERE id = $1;
 
--- name: ListOrphanMediaAssets :many
+-- name: ClaimStalePendingMediaAssets :many
+WITH candidates AS (
+    SELECT ma.id
+    FROM media_assets ma
+    WHERE ma.status = 'pending'
+      AND ma.created_at < sqlc.arg(cutoff)::timestamptz
+    ORDER BY ma.created_at ASC
+    LIMIT sqlc.arg(batch_limit)
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE media_assets m
+SET status = 'deleted'
+FROM candidates c
+WHERE m.id = c.id
+  AND m.status = 'pending'
+RETURNING m.id, m.storage_key;
+
+-- name: ListDeletedMediaAssets :many
 SELECT id, storage_key
 FROM media_assets
-WHERE (status = 'pending' AND created_at < $1)
-   OR status = 'deleted'
+WHERE status = 'deleted'
 ORDER BY created_at ASC
-LIMIT $2;
+LIMIT $1;
 
 -- name: DeleteMediaAssetsByIDs :exec
 DELETE FROM media_assets
-WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND status = 'deleted';

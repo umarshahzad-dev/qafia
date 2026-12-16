@@ -30,6 +30,7 @@ const (
 	googleDeleteMaxClockSkew    = 1 * time.Minute
 	authPurposeEmailVerify      = "email_verify"
 	authPurposePasswordReset    = "password_reset"
+	mediaDeleteEnqueueBatchSize = 200
 )
 
 var usernameRegex = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
@@ -497,6 +498,22 @@ func (s *Service) Refresh(ctx context.Context, rawToken string, meta RequestMeta
 	}()
 
 	qtx := db.New(tx)
+	tokMeta, err := qtx.GetRefreshTokenByHash(ctx, tokenHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Result{}, true, platform.Unauthorized(platform.CodeUnauthenticated, "Invalid refresh session.")
+	}
+	if err != nil {
+		return Result{}, false, platform.Internal(fmt.Errorf("lookup refresh token: %w", err))
+	}
+
+	user, err := qtx.GetUserByIDForShare(ctx, tokMeta.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Result{}, true, platform.Unauthorized(platform.CodeUnauthenticated, "Invalid refresh session.")
+	}
+	if err != nil {
+		return Result{}, false, platform.Internal(fmt.Errorf("lock refresh user: %w", err))
+	}
+
 	tok, err := qtx.GetRefreshTokenByHashForUpdate(ctx, tokenHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Result{}, true, platform.Unauthorized(platform.CodeUnauthenticated, "Invalid refresh session.")
@@ -517,14 +534,6 @@ func (s *Service) Refresh(ctx context.Context, rawToken string, meta RequestMeta
 
 	if !tok.ExpiresAt.After(now) {
 		return Result{}, true, platform.Unauthorized(platform.CodeUnauthenticated, "Refresh token has expired.")
-	}
-
-	user, err := qtx.GetUserByID(ctx, tok.UserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Result{}, true, platform.Unauthorized(platform.CodeUnauthenticated, "Invalid refresh session.")
-	}
-	if err != nil {
-		return Result{}, false, platform.Internal(fmt.Errorf("lookup refresh user: %w", err))
 	}
 
 	if user.Status == "suspended" {
@@ -588,18 +597,30 @@ func (s *Service) Refresh(ctx context.Context, rawToken string, meta RequestMeta
 
 // Logout revokes the token family associated with rawToken (if present and known).
 func (s *Service) Logout(ctx context.Context, rawToken string) *platform.ErrorResponse {
-	if strings.TrimSpace(rawToken) == "" || s.queries == nil {
+	if strings.TrimSpace(rawToken) == "" || s.pool == nil {
 		return nil
 	}
-	familyID, err := s.queries.GetRefreshTokenFamilyByHash(ctx, HashToken(rawToken))
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return platform.Internal(fmt.Errorf("begin logout tx: %w", err))
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	qtx := db.New(tx)
+	tok, err := qtx.GetRefreshTokenByHashForUpdate(ctx, HashToken(rawToken))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
-		return platform.Internal(fmt.Errorf("lookup logout refresh family: %w", err))
+		return platform.Internal(fmt.Errorf("lock logout refresh token: %w", err))
 	}
-	if err := s.queries.RevokeRefreshTokenFamily(ctx, familyID); err != nil {
+	if err := qtx.RevokeRefreshTokenFamily(ctx, tok.FamilyID); err != nil {
 		return platform.Internal(fmt.Errorf("revoke logout refresh family: %w", err))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return platform.Internal(fmt.Errorf("commit logout tx: %w", err))
 	}
 	return nil
 }
@@ -763,6 +784,10 @@ func (s *Service) ResendVerification(ctx context.Context, userID uuid.UUID) (Res
 		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("create verification token: %w", err))
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("commit resend verification tx: %w", err))
+	}
+
 	if enqErr := s.enqueuer.EnqueueVerificationEmail(ctx, user.ID, user.Email, rawToken); enqErr != nil {
 		s.logger.Warn("resend_verification_enqueue_failed",
 			"user_id", user.ID.String(),
@@ -770,10 +795,6 @@ func (s *Service) ResendVerification(ctx context.Context, userID uuid.UUID) (Res
 			"error", enqErr,
 		)
 		return ResendVerificationDTO{}, platform.ServiceUnavailable("Email delivery service unavailable.")
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return ResendVerificationDTO{}, platform.Internal(fmt.Errorf("commit resend verification tx: %w", err))
 	}
 
 	return ResendVerificationDTO{Sent: true, AlreadyVerified: false}, nil
@@ -1082,11 +1103,21 @@ func (s *Service) GoogleAuth(ctx context.Context, in GoogleAuthInput, meta Reque
 		if user.Status == "suspended" {
 			return Result{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
 		}
+		if user.GoogleSub.Valid && user.GoogleSub.String != "" {
+			return Result{}, platform.Conflict("CONFLICT", "This account is already linked to a different Google account.")
+		}
 		linked, linkErr := s.queries.LinkUserGoogleSub(ctx, db.LinkUserGoogleSubParams{
 			ID:        user.ID,
 			GoogleSub: subParam,
 		})
+		if errors.Is(linkErr, pgx.ErrNoRows) {
+			return Result{}, platform.Conflict("CONFLICT", "This account is already linked to a different Google account.")
+		}
 		if linkErr != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(linkErr, &pgErr) && pgErr.Code == "23505" {
+				return Result{}, platform.Conflict("CONFLICT", "This Google account is already linked to another account.")
+			}
 			return Result{}, platform.Internal(fmt.Errorf("link google_sub: %w", linkErr))
 		}
 		return s.issueSessionForUser(ctx, linked, meta, now)
@@ -1241,16 +1272,9 @@ func (s *Service) DeleteMe(ctx context.Context, userID uuid.UUID, in DeleteMeInp
 	}()
 
 	qtx := db.New(tx)
-	storageKeys, err := qtx.ListUserMediaStorageKeys(ctx, user.ID)
-	if err != nil {
-		return platform.Internal(fmt.Errorf("list user media storage keys: %w", err))
-	}
-
-	if err := qtx.DecrementFollowersCountForDeletedUser(ctx, user.ID); err != nil {
-		return platform.Internal(fmt.Errorf("decrement followers count: %w", err))
-	}
-	if err := qtx.DecrementFollowingCountForDeletedUser(ctx, user.ID); err != nil {
-		return platform.Internal(fmt.Errorf("decrement following count: %w", err))
+	// Maintain poems -> users -> collections lock order.
+	if _, err := qtx.LockUserPoemsForUpdate(ctx, user.ID); err != nil {
+		return platform.Internal(fmt.Errorf("lock user poems for delete: %w", err))
 	}
 	if err := qtx.DecrementPoemLikesCountForDeletedUser(ctx, user.ID); err != nil {
 		return platform.Internal(fmt.Errorf("decrement poem likes count: %w", err))
@@ -1273,7 +1297,30 @@ func (s *Service) DeleteMe(ctx context.Context, userID uuid.UUID, in DeleteMeInp
 		return platform.Internal(fmt.Errorf("delete leaf comments on other poems: %w", err))
 	}
 
-	if err := qtx.DeleteUserByID(ctx, user.ID); err != nil {
+	lockedUser, err := qtx.GetUserByIDForUpdate(ctx, user.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return platform.Unauthorized(platform.CodeUnauthenticated, "Authentication required.")
+	}
+	if err != nil {
+		return platform.Internal(fmt.Errorf("lock user for delete: %w", err))
+	}
+
+	storageKeys, err := qtx.ListUserMediaStorageKeys(ctx, lockedUser.ID)
+	if err != nil {
+		return platform.Internal(fmt.Errorf("list user media storage keys: %w", err))
+	}
+
+	if err := qtx.DecrementFollowersCountForDeletedUser(ctx, lockedUser.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement followers count: %w", err))
+	}
+	if err := qtx.DecrementFollowingCountForDeletedUser(ctx, lockedUser.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement following count: %w", err))
+	}
+	if err := qtx.DecrementCollectionsPoemsCountForDeletedUser(ctx, lockedUser.ID); err != nil {
+		return platform.Internal(fmt.Errorf("decrement collections poems count: %w", err))
+	}
+
+	if err := qtx.DeleteUserByID(ctx, lockedUser.ID); err != nil {
 		return platform.Internal(fmt.Errorf("delete user row: %w", err))
 	}
 
@@ -1282,13 +1329,18 @@ func (s *Service) DeleteMe(ctx context.Context, userID uuid.UUID, in DeleteMeInp
 	}
 
 	if len(storageKeys) > 0 && s.enqueuer != nil {
-		if enqErr := s.enqueuer.EnqueueMediaDeleteKeys(ctx, storageKeys); enqErr != nil {
-			s.logger.Warn("delete_me_media_cleanup_enqueue_failed",
-				"user_id", user.ID.String(),
-				"key_count", len(storageKeys),
-				"request_id", platform.RequestIDFromContext(ctx),
-				"error", enqErr,
-			)
+		for start := 0; start < len(storageKeys); start += mediaDeleteEnqueueBatchSize {
+			end := min(start+mediaDeleteEnqueueBatchSize, len(storageKeys))
+			chunk := storageKeys[start:end]
+			if enqErr := s.enqueuer.EnqueueMediaDeleteKeys(ctx, chunk); enqErr != nil {
+				s.logger.Warn("delete_me_media_cleanup_enqueue_failed",
+					"user_id", lockedUser.ID.String(),
+					"batch_start", start,
+					"key_count", len(chunk),
+					"request_id", platform.RequestIDFromContext(ctx),
+					"error", enqErr,
+				)
+			}
 		}
 	}
 

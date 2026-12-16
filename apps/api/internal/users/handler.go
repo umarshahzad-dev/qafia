@@ -113,6 +113,10 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, authSvc *auth.Service, limiter
 		publicProfileMiddlewares = append(publicProfileMiddlewares, readRateLimit)
 	}
 	authOnlyMiddlewares := huma.Middlewares{auth.RequireAuth(authSvc)}
+	presignMiddlewares := huma.Middlewares{auth.RequireAuth(authSvc)}
+	if readRateLimit != nil {
+		presignMiddlewares = append(presignMiddlewares, readRateLimit)
+	}
 
 	huma.Register(v1, huma.Operation{
 		OperationID: "users-get-profile",
@@ -231,7 +235,7 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, authSvc *auth.Service, limiter
 		Tags:          []string{"Media"},
 		Summary:       "Create a presigned S3 upload URL for avatar or cover media",
 		DefaultStatus: http.StatusCreated,
-		Middlewares:   authOnlyMiddlewares,
+		Middlewares:   presignMiddlewares,
 	}, func(ctx context.Context, input *PresignMediaHTTPInput) (*PresignMediaOutput, error) {
 		if svc == nil {
 			return nil, platform.ServiceUnavailable("Media service unavailable.")

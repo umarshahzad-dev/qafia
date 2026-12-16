@@ -98,6 +98,12 @@ WHERE c.owner_id = sqlc.arg(owner_id)
 ORDER BY c.created_at DESC, c.id DESC
 LIMIT sqlc.arg(page_limit);
 
+-- name: LockPoemForShare :one
+SELECT id
+FROM poems
+WHERE id = $1
+FOR SHARE;
+
 -- name: GetPoemForCollectionAdd :one
 SELECT
     p.id,
@@ -115,7 +121,8 @@ SELECT
     )::boolean AS is_blocked
 FROM poems p
 JOIN users u ON u.id = p.author_id
-WHERE p.id = sqlc.arg(poem_id);
+WHERE p.id = sqlc.arg(poem_id)
+FOR SHARE OF p;
 
 -- name: AddPoemToCollection :one
 INSERT INTO collection_poems (collection_id, poem_id)

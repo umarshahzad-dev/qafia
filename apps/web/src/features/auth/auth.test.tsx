@@ -19,6 +19,7 @@ import { AppRoutes } from "../../App";
 import { CSRF_HEADER_NAME, CSRF_HEADER_VALUE, useAuth } from "../../app/auth";
 import { AppProviders, THEME_STORAGE_KEY } from "../../app/providers";
 import { AppShell } from "../../app/shell";
+import { draftStorageKey, writeDraftBackup } from "../editor/draftStorage";
 import { LoginPage, RegisterPage } from "./AuthEntryPages";
 
 const SAMPLE_LANGUAGES = [
@@ -845,5 +846,107 @@ describe("M1-1c Web Auth Provider & Auth Screens", () => {
 		expect((await screen.findByRole("status")).textContent).toContain(
 			"Your password has been reset",
 		);
+	});
+
+	it("F-10/F-17: ResetPasswordPage clears active session and private query cache on success, and logout purges draft backups", async () => {
+		const session = makeSession();
+		const qc = createTestQueryClient();
+		qc.setQueryData(["languages"], SAMPLE_LANGUAGES);
+		qc.setQueryData(["poem", "poem-1", session.user.id], { id: "poem-1" });
+
+		writeDraftBackup(session.user.id, undefined, {
+			title: "Draft before logout",
+			content: "Should be purged on logout",
+			language: "en",
+			secondaryLanguages: [],
+			hashtags: [],
+			dirOverride: null,
+		});
+
+		const fetchSpy = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+			const url = requestUrl(input);
+			if (url.endsWith("/api/v1/auth/reset-password")) {
+				return jsonResponse({ data: { reset: true } }, 200);
+			}
+			if (url.endsWith("/api/v1/auth/logout")) {
+				return new Response(null, { status: 204 });
+			}
+			return jsonResponse({ data: SAMPLE_LANGUAGES }, 200);
+		});
+		const client = createApiClient("http://localhost:8080/api/v1", {
+			fetch: fetchSpy,
+		});
+
+		render(
+			<AppProviders
+				queryClient={qc}
+				apiClient={client}
+				initialSession={session}
+				skipInitialRefresh
+			>
+				<MemoryRouter initialEntries={["/reset-password?token=reset-tok-2"]}>
+					<AppRoutes />
+				</MemoryRouter>
+			</AppProviders>,
+		);
+
+		// Authenticated shell shows Sign out before reset
+		expect(
+			screen.getAllByRole("button", { name: "Sign out" }).length,
+		).toBeGreaterThan(0);
+
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "fresh-secret-pass" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm new password"), {
+			target: { value: "fresh-secret-pass" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+
+		expect((await screen.findByRole("status")).textContent).toContain(
+			"Your password has been reset",
+		);
+		// Session cleared -> Sign out button gone, private query cache cleared, public languages preserved
+		await waitFor(() => {
+			expect(
+				screen.queryAllByRole("button", { name: "Sign out" }),
+			).toHaveLength(0);
+		});
+		expect(
+			qc.getQueryData(["poem", "poem-1", session.user.id]),
+		).toBeUndefined();
+		expect(qc.getQueryData(["languages"])).toEqual(SAMPLE_LANGUAGES);
+
+		cleanup();
+
+		// Now verify logout purges qafia:draft:* keys from sessionStorage
+		const logoutQc = createTestQueryClient();
+		render(
+			<AppProviders
+				queryClient={logoutQc}
+				apiClient={client}
+				initialSession={session}
+				skipInitialRefresh
+			>
+				<MemoryRouter initialEntries={["/"]}>
+					<AppRoutes />
+				</MemoryRouter>
+			</AppProviders>,
+		);
+
+		expect(
+			window.sessionStorage.getItem(
+				draftStorageKey(session.user.id, undefined),
+			),
+		).not.toBeNull();
+		const signOutButtons = screen.getAllByRole("button", { name: "Sign out" });
+		fireEvent.click(signOutButtons[0] as HTMLElement);
+		await waitFor(() => {
+			expect(
+				window.sessionStorage.getItem(
+					draftStorageKey(session.user.id, undefined),
+				),
+			).toBeNull();
+		});
 	});
 });

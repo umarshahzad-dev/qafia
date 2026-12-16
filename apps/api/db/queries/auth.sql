@@ -25,6 +25,12 @@ SELECT *
 FROM users
 WHERE id = $1;
 
+-- name: GetUserByIDForShare :one
+SELECT *
+FROM users
+WHERE id = $1
+FOR SHARE;
+
 -- name: CountActiveLanguagesByCodes :one
 SELECT COUNT(*)
 FROM languages
@@ -113,6 +119,7 @@ WHERE google_sub = $1;
 UPDATE users
 SET google_sub = $2, updated_at = NOW()
 WHERE id = $1
+  AND google_sub IS NULL
 RETURNING *;
 
 -- name: CreateGoogleUser :one
@@ -127,49 +134,139 @@ INSERT INTO users (
 )
 RETURNING *;
 
+-- name: LockUserPoemsForUpdate :many
+SELECT id
+FROM poems
+WHERE author_id = $1
+ORDER BY id
+FOR UPDATE;
+
 -- name: ListUserMediaStorageKeys :many
 SELECT storage_key
 FROM media_assets
 WHERE owner_id = $1;
 
 -- name: DecrementFollowersCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM follows
+    WHERE follower_id = $1
+    RETURNING following_id
+),
+locked AS (
+    SELECT u.id
+    FROM users u
+    JOIN del ON del.following_id = u.id
+    ORDER BY u.id
+    FOR UPDATE OF u
+)
 UPDATE users u
 SET followers_count = GREATEST(0, u.followers_count - 1)
-FROM follows f
-WHERE f.follower_id = $1
-  AND u.id = f.following_id;
+FROM locked
+WHERE u.id = locked.id;
 
 -- name: DecrementFollowingCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM follows
+    WHERE following_id = $1
+    RETURNING follower_id
+),
+locked AS (
+    SELECT u.id
+    FROM users u
+    JOIN del ON del.follower_id = u.id
+    ORDER BY u.id
+    FOR UPDATE OF u
+)
 UPDATE users u
 SET following_count = GREATEST(0, u.following_count - 1)
-FROM follows f
-WHERE f.following_id = $1
-  AND u.id = f.follower_id;
+FROM locked
+WHERE u.id = locked.id;
 
 -- name: DecrementPoemLikesCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM poem_likes
+    WHERE user_id = $1
+    RETURNING poem_id
+),
+locked AS (
+    SELECT p.id
+    FROM poems p
+    JOIN del ON del.poem_id = p.id
+    WHERE p.author_id <> $1
+    ORDER BY p.id
+    FOR UPDATE OF p
+)
 UPDATE poems p
 SET likes_count = GREATEST(0, p.likes_count - 1)
-FROM poem_likes pl
-WHERE pl.user_id = $1
-  AND p.id = pl.poem_id
-  AND p.author_id <> $1;
+FROM locked
+WHERE p.id = locked.id;
 
 -- name: DecrementPoemRepostsCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM reposts
+    WHERE user_id = $1
+    RETURNING poem_id
+),
+locked AS (
+    SELECT p.id
+    FROM poems p
+    JOIN del ON del.poem_id = p.id
+    WHERE p.author_id <> $1
+    ORDER BY p.id
+    FOR UPDATE OF p
+)
 UPDATE poems p
 SET reposts_count = GREATEST(0, p.reposts_count - 1)
-FROM reposts r
-WHERE r.user_id = $1
-  AND p.id = r.poem_id
-  AND p.author_id <> $1;
+FROM locked
+WHERE p.id = locked.id;
 
 -- name: DecrementCommentLikesCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM comment_likes
+    WHERE user_id = $1
+    RETURNING comment_id
+),
+locked AS (
+    SELECT c.id
+    FROM comments c
+    JOIN del ON del.comment_id = c.id
+    JOIN poems p ON p.id = c.poem_id
+    WHERE p.author_id <> $1
+    ORDER BY c.id
+    FOR UPDATE OF c
+)
 UPDATE comments c
 SET likes_count = GREATEST(0, c.likes_count - 1)
-FROM comment_likes cl, poems p
-WHERE cl.user_id = $1
-  AND c.id = cl.comment_id
-  AND p.id = c.poem_id
-  AND p.author_id <> $1;
+FROM locked
+WHERE c.id = locked.id;
+
+-- name: DecrementCollectionsPoemsCountForDeletedUser :exec
+WITH del AS (
+    DELETE FROM collection_poems cp
+    USING poems p, collections c
+    WHERE cp.poem_id = p.id
+      AND p.author_id = $1
+      AND c.id = cp.collection_id
+      AND c.owner_id <> $1
+    RETURNING cp.collection_id
+),
+counts AS (
+    SELECT collection_id, COUNT(*)::integer AS cnt
+    FROM del
+    GROUP BY collection_id
+),
+locked AS (
+    SELECT c.id, cnt.cnt
+    FROM collections c
+    JOIN counts cnt ON cnt.collection_id = c.id
+    ORDER BY c.id
+    FOR UPDATE OF c
+)
+UPDATE collections c
+SET poems_count = GREATEST(0, c.poems_count - locked.cnt),
+    updated_at  = NOW()
+FROM locked
+WHERE c.id = locked.id;
 
 -- name: DeleteUserRepliesOnOtherPoemsAndUpdateCounts :exec
 WITH deleted_replies AS (

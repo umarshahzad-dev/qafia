@@ -29,6 +29,27 @@ export function poemFontClass(language: string): string {
 	}
 }
 
+export function poemTitleFontClass(language: string): string {
+	const code = language.trim().toLowerCase();
+	if (code === "ur" || code === "ar" || code === "bn") {
+		return poemFontClass(code);
+	}
+	return "font-display";
+}
+
+export function poemTitleLineHeightRatio(language: string): number {
+	switch (language.trim().toLowerCase()) {
+		case "ur":
+			return 2.1;
+		case "ar":
+			return 1.7;
+		case "bn":
+			return 1.6;
+		default:
+			return 1.3;
+	}
+}
+
 export function poemCanvasFontFamily(language: string): string {
 	switch (language.trim().toLowerCase()) {
 		case "ur":

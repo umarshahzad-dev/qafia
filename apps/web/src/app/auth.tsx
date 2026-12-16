@@ -18,6 +18,7 @@ import {
 	useState,
 } from "react";
 import { Navigate, useLocation } from "react-router";
+import { purgeAllDraftBackups } from "../features/editor/draftStorage";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
 
 export const CSRF_HEADER_NAME = "X-Requested-With";
@@ -32,6 +33,7 @@ export interface AuthContextValue {
 	accountDeleted: boolean;
 	setSession: (session: Session) => void;
 	updateUser: (nextUser: PrivateUser) => void;
+	clearSession: () => void;
 	clearLocalSession: () => void;
 	refreshSession: () => Promise<Session | null>;
 	refreshUser: () => Promise<PrivateUser | null>;
@@ -106,6 +108,7 @@ export function AuthProvider({
 	const accessTokenRef = useRef<string | null>(
 		initialSession?.accessToken ?? null,
 	);
+	const lastUserIdRef = useRef<string | null>(initialSession?.user.id ?? null);
 	const mountedRef = useRef(true);
 
 	useEffect(() => {
@@ -115,9 +118,23 @@ export function AuthProvider({
 		};
 	}, []);
 
+	const clearPrivateQueryCache = useCallback(() => {
+		queryClient.removeQueries({
+			predicate: (query) => query.queryKey[0] !== "languages",
+		});
+	}, [queryClient]);
+
 	const applySession = useCallback(
 		(session: Session) => {
+			const prevUserId = lastUserIdRef.current;
 			accessTokenRef.current = session.accessToken;
+			lastUserIdRef.current = session.user.id;
+			if (prevUserId !== session.user.id) {
+				if (prevUserId !== null) {
+					purgeAllDraftBackups(prevUserId);
+				}
+				clearPrivateQueryCache();
+			}
 			if (mountedRef.current) {
 				setAccountDeleted(false);
 				setAccessToken(session.accessToken);
@@ -128,20 +145,26 @@ export function AuthProvider({
 				}
 			}
 		},
-		[setTheme],
+		[clearPrivateQueryCache, setTheme],
 	);
 
 	const clearSession = useCallback(() => {
+		const hadUser = lastUserIdRef.current !== null;
 		accessTokenRef.current = null;
+		lastUserIdRef.current = null;
+		if (hadUser) {
+			clearPrivateQueryCache();
+		}
 		if (mountedRef.current) {
 			setAccessToken(null);
 			setUser(null);
 			setStatus("unauthenticated");
 		}
-	}, []);
+	}, [clearPrivateQueryCache]);
 
 	const updateUser = useCallback(
 		(nextUser: PrivateUser) => {
+			lastUserIdRef.current = nextUser.id;
 			if (mountedRef.current) {
 				setUser(nextUser);
 				setStatus("authenticated");
@@ -157,6 +180,7 @@ export function AuthProvider({
 		if (mountedRef.current) {
 			setAccountDeleted(true);
 		}
+		purgeAllDraftBackups();
 		clearSession();
 		queryClient.clear();
 	}, [clearSession, queryClient]);
@@ -234,6 +258,7 @@ export function AuthProvider({
 		} catch {
 			// Always clear local session even if network logout fails.
 		} finally {
+			purgeAllDraftBackups();
 			clearSession();
 			queryClient.clear();
 		}
@@ -334,6 +359,7 @@ export function AuthProvider({
 			accountDeleted,
 			setSession: applySession,
 			updateUser,
+			clearSession,
 			clearLocalSession,
 			refreshSession,
 			refreshUser,
@@ -346,6 +372,7 @@ export function AuthProvider({
 			accountDeleted,
 			applySession,
 			updateUser,
+			clearSession,
 			clearLocalSession,
 			refreshSession,
 			refreshUser,

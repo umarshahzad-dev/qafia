@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -762,12 +763,6 @@ func TestAuthIntegration(t *testing.T) {
 		}, "", nil, false)
 		assertErrorCode(t, emptyRec, http.StatusBadRequest, platform.CodeBadRequest)
 
-		// Enqueuer outage on resend -> 503 SERVICE_UNAVAILABLE (and does not invalidate secondToken).
-		enqueuer.setErr(errors.New("redis down"))
-		failResend := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.34:1001", nil, verifyAccess, nil, false)
-		assertErrorCode(t, failResend, http.StatusServiceUnavailable, platform.CodeServiceUnavailable)
-		enqueuer.setErr(nil)
-
 		// Valid secondToken verifies user.
 		okVerify := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.35:1001", map[string]any{
 			"token": secondToken,
@@ -786,6 +781,50 @@ func TestAuthIntegration(t *testing.T) {
 		alreadyRec := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.37:1001", nil, verifyAccess, nil, false)
 		if alreadyRec.Code != http.StatusOK || !strings.Contains(alreadyRec.Body.String(), `"alreadyVerified":true`) {
 			t.Fatalf("already verified resend unexpected: %d %s", alreadyRec.Code, alreadyRec.Body.String())
+		}
+
+		// F-13: Enqueuer outage on resend commits token before enqueue and returns 503; retry after recovery succeeds and verifies.
+		enqueuer.reset()
+		outageReg := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.34:1001", map[string]any{
+			"email":             "resend.outage@example.com",
+			"username":          "resend_outage_poet",
+			"displayName":       "Resend Outage",
+			"password":          "my-secret-passphrase",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if outageReg.Code != http.StatusCreated {
+			t.Fatalf("register outage user status = %d", outageReg.Code)
+		}
+		var outageWrap struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(outageReg.Body.Bytes(), &outageWrap)
+		outageInitialToken := enqueuer.verifyEmails[0].Token
+
+		enqueuer.setErr(errors.New("redis down"))
+		failResend := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.34:1001", nil, outageWrap.Data.AccessToken, nil, false)
+		assertErrorCode(t, failResend, http.StatusServiceUnavailable, platform.CodeServiceUnavailable)
+		enqueuer.setErr(nil)
+
+		// Because F-13 commits before enqueueing, the superseded initial token is invalidated even on enqueue failure,
+		// and retrying resend once the enqueuer recovers issues a valid fresh token.
+		assertErrorCode(t, doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.34:1001", map[string]any{
+			"token": outageInitialToken,
+		}, "", nil, false), http.StatusBadRequest, platform.CodeBadRequest)
+
+		retryResend := doJSON(http.MethodPost, "/api/v1/auth/resend-verification", "198.51.100.34:1001", nil, outageWrap.Data.AccessToken, nil, false)
+		if retryResend.Code != http.StatusOK {
+			t.Fatalf("retry resend after recovery status = %d %s, want 200", retryResend.Code, retryResend.Body.String())
+		}
+		recoveredToken := enqueuer.verifyEmails[len(enqueuer.verifyEmails)-1].Token
+		recoveredVerify := doJSON(http.MethodPost, "/api/v1/auth/verify-email", "198.51.100.34:1001", map[string]any{
+			"token": recoveredToken,
+		}, "", nil, false)
+		if recoveredVerify.Code != http.StatusOK || !strings.Contains(recoveredVerify.Body.String(), `"verified":true`) {
+			t.Fatalf("verify recovered token unexpected response: %d %s", recoveredVerify.Code, recoveredVerify.Body.String())
 		}
 
 		// Expired verification token (>24h via clock override) -> 400 BAD_REQUEST.
@@ -1417,6 +1456,195 @@ func TestAuthIntegration(t *testing.T) {
 		}, gAccess, nil, false)
 		if okGDel.Code != http.StatusNoContent {
 			t.Fatalf("google DELETE /users/me status = %d, want 204; body=%s", okGDel.Code, okGDel.Body.String())
+		}
+	})
+
+	t.Run("F-02 mismatched google_sub on already-linked account rejected 409", func(t *testing.T) {
+		googleVerifier.set("tok-f02-orig", auth.GoogleClaims{
+			Subject:       "gsub-f02-original",
+			Email:         "f02.linked@example.com",
+			EmailVerified: true,
+			Name:          "Original Poet",
+			IssuedAt:      clock(),
+		})
+		reg := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.81:1001", map[string]any{
+			"idToken":           "tok-f02-orig",
+			"username":          "f02_poet",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if reg.Code != http.StatusOK {
+			t.Fatalf("initial google signup = %d %s, want 200", reg.Code, reg.Body.String())
+		}
+
+		// A different Google subject presenting the same verified email must be rejected 409 and must not overwrite google_sub.
+		googleVerifier.set("tok-f02-other", auth.GoogleClaims{
+			Subject:       "gsub-f02-different",
+			Email:         "f02.linked@example.com",
+			EmailVerified: true,
+			Name:          "Other Account",
+			IssuedAt:      clock(),
+		})
+		conflictRec := doJSON(http.MethodPost, "/api/v1/auth/google", "198.51.100.82:1001", map[string]any{
+			"idToken": "tok-f02-other",
+		}, "", nil, false)
+		if conflictRec.Code != http.StatusConflict {
+			t.Fatalf("mismatched google_sub status = %d %s, want 409", conflictRec.Code, conflictRec.Body.String())
+		}
+
+		var storedSub string
+		if err := pool.QueryRow(ctx, `SELECT google_sub FROM users WHERE email = 'f02.linked@example.com'`).Scan(&storedSub); err != nil {
+			t.Fatalf("query stored google_sub: %v", err)
+		}
+		if storedSub != "gsub-f02-original" {
+			t.Fatalf("stored google_sub = %q, want gsub-f02-original", storedSub)
+		}
+	})
+
+	t.Run("F-03 DeleteMe decrements other users collection poems_count", func(t *testing.T) {
+		regCurator := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.83:1001", map[string]any{
+			"email":             "f03.curator@example.com",
+			"username":          "f03_curator",
+			"displayName":       "Curator",
+			"password":          "curator-pass-123",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		regAuthor := doJSON(http.MethodPost, "/api/v1/auth/register", "198.51.100.84:1001", map[string]any{
+			"email":             "f03.author@example.com",
+			"username":          "f03_author",
+			"displayName":       "Author",
+			"password":          "author-pass-123",
+			"primaryLanguage":   "en",
+			"selectedLanguages": []string{"en"},
+			"ageConfirmed":      true,
+			"termsAccepted":     true,
+		}, "", nil, false)
+		if regCurator.Code != http.StatusCreated || regAuthor.Code != http.StatusCreated {
+			t.Fatalf("register f03 users failed: %d %d", regCurator.Code, regAuthor.Code)
+		}
+		var wCurator, wAuthor struct {
+			Data auth.SessionDTO `json:"data"`
+		}
+		_ = json.Unmarshal(regCurator.Body.Bytes(), &wCurator)
+		_ = json.Unmarshal(regAuthor.Body.Bytes(), &wAuthor)
+
+		colID := uuid.New()
+		curatorPoemID := uuid.New()
+		authorPoem1 := uuid.New()
+		authorPoem2 := uuid.New()
+		stmts := []struct {
+			sql  string
+			args []any
+		}{
+			{`INSERT INTO collections (id, owner_id, name, is_public, poems_count) VALUES ($1, $2, 'Mixed Chapbook', TRUE, 3)`, []any{colID, wCurator.Data.User.ID}},
+			{`INSERT INTO poems (id, author_id, title, content, language, status, published_at) VALUES ($1, $2, 'Curator Poem', 'Curator lines stay intact here.', 'en', 'published', NOW())`, []any{curatorPoemID, wCurator.Data.User.ID}},
+			{`INSERT INTO poems (id, author_id, title, content, language, status, published_at) VALUES ($1, $2, 'Author Poem 1', 'First poem by deleted author.', 'en', 'published', NOW())`, []any{authorPoem1, wAuthor.Data.User.ID}},
+			{`INSERT INTO poems (id, author_id, title, content, language, status, published_at) VALUES ($1, $2, 'Author Poem 2', 'Second poem by deleted author.', 'en', 'published', NOW())`, []any{authorPoem2, wAuthor.Data.User.ID}},
+			{`INSERT INTO collection_poems (collection_id, poem_id) VALUES ($1, $2), ($1, $3), ($1, $4)`, []any{colID, curatorPoemID, authorPoem1, authorPoem2}},
+		}
+		for i, stmt := range stmts {
+			if _, err := pool.Exec(ctx, stmt.sql, stmt.args...); err != nil {
+				t.Fatalf("seed f03 stmt %d: %v", i, err)
+			}
+		}
+
+		delRec := doJSON(http.MethodDelete, "/api/v1/users/me", "198.51.100.85:1001", map[string]any{
+			"password": "author-pass-123",
+		}, wAuthor.Data.AccessToken, nil, false)
+		if delRec.Code != http.StatusNoContent {
+			t.Fatalf("DELETE /users/me = %d %s, want 204", delRec.Code, delRec.Body.String())
+		}
+
+		var poemsCount, actualRows int
+		if err := pool.QueryRow(ctx, `SELECT poems_count FROM collections WHERE id = $1`, colID).Scan(&poemsCount); err != nil {
+			t.Fatalf("query collection poems_count: %v", err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM collection_poems WHERE collection_id = $1`, colID).Scan(&actualRows); err != nil {
+			t.Fatalf("count collection_poems: %v", err)
+		}
+		if poemsCount != 1 || actualRows != 1 {
+			t.Fatalf("after DeleteMe: poems_count=%d actualRows=%d, want 1 and 1", poemsCount, actualRows)
+		}
+	})
+
+	t.Run("F-01 refresh vs password-reset race leaves zero active sessions", func(t *testing.T) {
+		for iter := 0; iter < 6; iter++ {
+			email := fmt.Sprintf("f01.race.%d@example.com", iter)
+			username := fmt.Sprintf("f01_race_%d", iter)
+			res, errResp := svc.Register(ctx, auth.RegisterInput{
+				Email:             email,
+				Username:          username,
+				DisplayName:       "Race Poet",
+				Password:          "initial-pass-123",
+				PrimaryLanguage:   "en",
+				SelectedLanguages: []string{"en"},
+				AgeConfirmed:      true,
+				TermsAccepted:     true,
+			}, auth.RequestMetadata{ClientIP: "198.51.100.90", UserAgent: "race-test"})
+			if errResp != nil {
+				t.Fatalf("iter %d register: %v", iter, errResp)
+			}
+
+			enqueuer.reset()
+			if _, errResp := svc.ForgotPassword(ctx, email); errResp != nil {
+				t.Fatalf("iter %d forgot-password: %v", iter, errResp)
+			}
+			enqueuer.mu.Lock()
+			if len(enqueuer.resetEmails) != 1 {
+				enqueuer.mu.Unlock()
+				t.Fatalf("iter %d expected 1 reset email, got %d", iter, len(enqueuer.resetEmails))
+			}
+			resetToken := enqueuer.resetEmails[0].Token
+			enqueuer.mu.Unlock()
+
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			var refRes auth.Result
+			var refErr, resetErr *platform.ErrorResponse
+
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-start
+				refRes, _, refErr = svc.Refresh(ctx, res.RefreshToken, auth.RequestMetadata{ClientIP: "198.51.100.91", UserAgent: "race-refresh"})
+			}()
+			go func() {
+				defer wg.Done()
+				<-start
+				_, resetErr = svc.ResetPassword(ctx, resetToken, "reset-pass-456")
+			}()
+			close(start)
+			wg.Wait()
+
+			if resetErr != nil {
+				t.Fatalf("iter %d ResetPassword failed: status=%d code=%s msg=%s", iter, resetErr.GetStatus(), resetErr.ErrorBody.Code, resetErr.ErrorBody.Message)
+			}
+			if refErr != nil && refErr.GetStatus() >= 500 {
+				t.Fatalf("iter %d Refresh returned 5xx: %v", iter, refErr)
+			}
+
+			var activeRefreshCount int
+			if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL`, res.Session.User.ID).Scan(&activeRefreshCount); err != nil {
+				t.Fatalf("iter %d count active refresh tokens: %v", iter, err)
+			}
+			if activeRefreshCount != 0 {
+				t.Fatalf("iter %d expected 0 active refresh tokens after password reset race, got %d", iter, activeRefreshCount)
+			}
+
+			if refErr == nil {
+				// If Refresh won first, ResetPassword must have revoked the rotated refresh token and invalidated the minted JWT.
+				if _, _, afterErr := svc.Refresh(ctx, refRes.RefreshToken, auth.RequestMetadata{}); afterErr == nil || afterErr.GetStatus() != http.StatusUnauthorized {
+					t.Fatalf("iter %d rotated refresh token survived password reset: err=%v", iter, afterErr)
+				}
+				if _, authErr := svc.AuthenticateAccessToken(ctx, refRes.Session.AccessToken); authErr == nil || authErr.GetStatus() != http.StatusUnauthorized {
+					t.Fatalf("iter %d minted access token survived password reset: err=%v", iter, authErr)
+				}
+			}
 		}
 	})
 

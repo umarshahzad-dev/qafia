@@ -13,6 +13,54 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimStalePendingMediaAssets = `-- name: ClaimStalePendingMediaAssets :many
+WITH candidates AS (
+    SELECT ma.id
+    FROM media_assets ma
+    WHERE ma.status = 'pending'
+      AND ma.created_at < $1::timestamptz
+    ORDER BY ma.created_at ASC
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE media_assets m
+SET status = 'deleted'
+FROM candidates c
+WHERE m.id = c.id
+  AND m.status = 'pending'
+RETURNING m.id, m.storage_key
+`
+
+type ClaimStalePendingMediaAssetsParams struct {
+	Cutoff     time.Time
+	BatchLimit int32
+}
+
+type ClaimStalePendingMediaAssetsRow struct {
+	ID         uuid.UUID
+	StorageKey string
+}
+
+func (q *Queries) ClaimStalePendingMediaAssets(ctx context.Context, arg ClaimStalePendingMediaAssetsParams) ([]ClaimStalePendingMediaAssetsRow, error) {
+	rows, err := q.db.Query(ctx, claimStalePendingMediaAssets, arg.Cutoff, arg.BatchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimStalePendingMediaAssetsRow{}
+	for rows.Next() {
+		var i ClaimStalePendingMediaAssetsRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const confirmMediaAsset = `-- name: ConfirmMediaAsset :one
 UPDATE media_assets
 SET status = 'active', confirmed_at = $2
@@ -87,6 +135,7 @@ func (q *Queries) CreateMediaAsset(ctx context.Context, arg CreateMediaAssetPara
 const deleteMediaAssetsByIDs = `-- name: DeleteMediaAssetsByIDs :exec
 DELETE FROM media_assets
 WHERE id = ANY($1::uuid[])
+  AND status = 'deleted'
 `
 
 func (q *Queries) DeleteMediaAssetsByIDs(ctx context.Context, ids []uuid.UUID) error {
@@ -356,34 +405,28 @@ func (q *Queries) GetUserWithMediaByID(ctx context.Context, id uuid.UUID) (GetUs
 	return i, err
 }
 
-const listOrphanMediaAssets = `-- name: ListOrphanMediaAssets :many
+const listDeletedMediaAssets = `-- name: ListDeletedMediaAssets :many
 SELECT id, storage_key
 FROM media_assets
-WHERE (status = 'pending' AND created_at < $1)
-   OR status = 'deleted'
+WHERE status = 'deleted'
 ORDER BY created_at ASC
-LIMIT $2
+LIMIT $1
 `
 
-type ListOrphanMediaAssetsParams struct {
-	CreatedAt time.Time
-	Limit     int32
-}
-
-type ListOrphanMediaAssetsRow struct {
+type ListDeletedMediaAssetsRow struct {
 	ID         uuid.UUID
 	StorageKey string
 }
 
-func (q *Queries) ListOrphanMediaAssets(ctx context.Context, arg ListOrphanMediaAssetsParams) ([]ListOrphanMediaAssetsRow, error) {
-	rows, err := q.db.Query(ctx, listOrphanMediaAssets, arg.CreatedAt, arg.Limit)
+func (q *Queries) ListDeletedMediaAssets(ctx context.Context, limit int32) ([]ListDeletedMediaAssetsRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedMediaAssets, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListOrphanMediaAssetsRow{}
+	items := []ListDeletedMediaAssetsRow{}
 	for rows.Next() {
-		var i ListOrphanMediaAssetsRow
+		var i ListDeletedMediaAssetsRow
 		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
 			return nil, err
 		}

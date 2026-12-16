@@ -261,6 +261,27 @@ func TestCollectionsIntegration(t *testing.T) {
 		return out.Data
 	}
 
+	createCollection := func(token, name, desc string, isPublic *bool) poems.CollectionDTO {
+		body := map[string]any{
+			"name":        name,
+			"description": desc,
+		}
+		if isPublic != nil {
+			body["isPublic"] = *isPublic
+		}
+		rr := doReq(http.MethodPost, "/api/v1/collections", token, body)
+		if rr.Code != http.StatusCreated {
+			t.Fatalf("create collection %q = %d %s", name, rr.Code, rr.Body.String())
+		}
+		var out struct {
+			Data poems.CollectionDTO `json:"data"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode collection: %v", err)
+		}
+		return out.Data
+	}
+
 	unverified := createUser("unverified_col", false, "en")
 	alice := createUser("alice_col", true, "en")
 	bob := createUser("bob_col", true, "ur")
@@ -700,6 +721,158 @@ func TestCollectionsIntegration(t *testing.T) {
 		}
 		if rr := doReq(http.MethodGet, fmt.Sprintf("/api/v1/users/%s/collections", alice.Username), "", nil); rr.Code != http.StatusNotFound {
 			t.Fatalf("suspended owner list = %d, want 404", rr.Code)
+		}
+		// F-05 / F-12: suspended owner's public collection and published poem mutations by non-owner return 404 (never 403).
+		if rr := doReq(http.MethodPatch, "/api/v1/collections/"+colID.String(), carol.Token, map[string]any{"name": "Probe"}); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner PATCH suspended collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodDelete, "/api/v1/collections/"+colID.String(), carol.Token, nil); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner DELETE suspended collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodPatch, "/api/v1/poems/"+alicePub.ID.String(), carol.Token, map[string]any{"title": "Probe"}); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner PATCH suspended author poem = %d, want 404", rr.Code)
+		}
+		// Reactivate alice and clear blocks for subsequent hardening tests.
+		if _, err := pool.Exec(ctx, `UPDATE users SET status = 'active' WHERE id = $1`, alice.ID); err != nil {
+			t.Fatalf("reactivate alice: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `DELETE FROM blocks`); err != nil {
+			t.Fatalf("clear blocks: %v", err)
+		}
+	})
+
+	t.Run("F-05 private and blocked collection mutations return 404", func(t *testing.T) {
+		isPriv := false
+		privCol := createCollection(alice.Token, "Secret Notes", "Private", &isPriv)
+		pubCol := createCollection(alice.Token, "Public Chapbook", "Visible", nil)
+		bobPub := createPoem(bob.Token, "Bob Verse", "Lines written by bob\nFor mutation probing", "en", nil, true)
+
+		// Non-owner mutations on private collection -> 404 NOT_FOUND (no existence leak).
+		if rr := doReq(http.MethodPatch, "/api/v1/collections/"+privCol.ID.String(), bob.Token, map[string]any{"name": "Hijack"}); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner PATCH private collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodDelete, "/api/v1/collections/"+privCol.ID.String(), bob.Token, nil); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner DELETE private collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodPost, "/api/v1/collections/"+privCol.ID.String()+"/poems", bob.Token, map[string]any{"poemId": bobPub.ID.String()}); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner POST poem to private collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodDelete, fmt.Sprintf("/api/v1/collections/%s/poems/%s", privCol.ID, bobPub.ID), bob.Token, nil); rr.Code != http.StatusNotFound {
+			t.Fatalf("non-owner DELETE poem from private collection = %d, want 404", rr.Code)
+		}
+
+		// Bidirectional block between bob and alice -> mutations on alice's public collection also return 404.
+		if _, err := pool.Exec(ctx, `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)`, alice.ID, bob.ID); err != nil {
+			t.Fatalf("seed alice->bob block: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = pool.Exec(ctx, `DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, alice.ID, bob.ID)
+		})
+		if rr := doReq(http.MethodPatch, "/api/v1/collections/"+pubCol.ID.String(), bob.Token, map[string]any{"name": "Blocked"}); rr.Code != http.StatusNotFound {
+			t.Fatalf("blocked PATCH public collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodDelete, "/api/v1/collections/"+pubCol.ID.String(), bob.Token, nil); rr.Code != http.StatusNotFound {
+			t.Fatalf("blocked DELETE public collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodPost, "/api/v1/collections/"+pubCol.ID.String()+"/poems", bob.Token, map[string]any{"poemId": bobPub.ID.String()}); rr.Code != http.StatusNotFound {
+			t.Fatalf("blocked POST poem to public collection = %d, want 404", rr.Code)
+		}
+		if rr := doReq(http.MethodDelete, fmt.Sprintf("/api/v1/collections/%s/poems/%s", pubCol.ID, bobPub.ID), bob.Token, nil); rr.Code != http.StatusNotFound {
+			t.Fatalf("blocked DELETE poem from public collection = %d, want 404", rr.Code)
+		}
+	})
+
+	t.Run("F-04 concurrent DeletePoem vs AddPoemToCollection and RemovePoemFromCollection", func(t *testing.T) {
+		raceAuthorA := createUser("f04_author_a", true, "en")
+		raceAuthorB := createUser("f04_author_b", true, "en")
+		bobCol := createCollection(bob.Token, "Race Chapbook", "Lock order check", nil)
+		sentinel := createPoem(bob.Token, "Sentinel Verse", "Remains in collection\nTo catch double decrements", "en", nil, true)
+		if rr := doReq(http.MethodPost, "/api/v1/collections/"+bobCol.ID.String()+"/poems", bob.Token, map[string]any{"poemId": sentinel.ID.String()}); rr.Code != http.StatusOK {
+			t.Fatalf("add sentinel poem = %d %s", rr.Code, rr.Body.String())
+		}
+
+		// Case A: concurrent DeletePoem vs AddPoemToCollection.
+		for iter := 0; iter < 6; iter++ {
+			target := createPoem(raceAuthorA.Token, fmt.Sprintf("Race Add Target %d", iter), "Concurrent add and delete\nMust never deadlock or drift", "en", nil, true)
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			var delCode, addCode int
+
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-start
+				delCode = doReq(http.MethodDelete, "/api/v1/poems/"+target.ID.String(), raceAuthorA.Token, nil).Code
+			}()
+			go func() {
+				defer wg.Done()
+				<-start
+				addCode = doReq(http.MethodPost, "/api/v1/collections/"+bobCol.ID.String()+"/poems", bob.Token, map[string]any{"poemId": target.ID.String()}).Code
+			}()
+			close(start)
+			wg.Wait()
+
+			if delCode != http.StatusNoContent {
+				t.Fatalf("add-race iter %d DeletePoem = %d, want 204", iter, delCode)
+			}
+			if addCode != http.StatusOK && addCode != http.StatusNotFound {
+				t.Fatalf("add-race iter %d AddPoemToCollection = %d, want 200 or 404", iter, addCode)
+			}
+
+			var storedCount, actualRows int
+			if err := pool.QueryRow(ctx, `SELECT poems_count FROM collections WHERE id = $1`, bobCol.ID).Scan(&storedCount); err != nil {
+				t.Fatalf("add-race iter %d query poems_count: %v", iter, err)
+			}
+			if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM collection_poems WHERE collection_id = $1`, bobCol.ID).Scan(&actualRows); err != nil {
+				t.Fatalf("add-race iter %d count rows: %v", iter, err)
+			}
+			if storedCount != 1 || actualRows != 1 {
+				t.Fatalf("add-race iter %d count drift: storedCount=%d actualRows=%d, want 1 and 1", iter, storedCount, actualRows)
+			}
+		}
+
+		// Case B: concurrent DeletePoem vs RemovePoemFromCollection.
+		for iter := 0; iter < 6; iter++ {
+			target := createPoem(raceAuthorB.Token, fmt.Sprintf("Race Remove Target %d", iter), "Concurrent remove and delete\nMust never deadlock or double decrement", "en", nil, true)
+			if rr := doReq(http.MethodPost, "/api/v1/collections/"+bobCol.ID.String()+"/poems", bob.Token, map[string]any{"poemId": target.ID.String()}); rr.Code != http.StatusOK {
+				t.Fatalf("remove-race iter %d seed add = %d %s", iter, rr.Code, rr.Body.String())
+			}
+
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			var delCode, remCode int
+
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-start
+				delCode = doReq(http.MethodDelete, "/api/v1/poems/"+target.ID.String(), raceAuthorB.Token, nil).Code
+			}()
+			go func() {
+				defer wg.Done()
+				<-start
+				remCode = doReq(http.MethodDelete, fmt.Sprintf("/api/v1/collections/%s/poems/%s", bobCol.ID, target.ID), bob.Token, nil).Code
+			}()
+			close(start)
+			wg.Wait()
+
+			if delCode != http.StatusNoContent {
+				t.Fatalf("remove-race iter %d DeletePoem = %d, want 204", iter, delCode)
+			}
+			if remCode != http.StatusOK {
+				t.Fatalf("remove-race iter %d RemovePoemFromCollection = %d, want 200", iter, remCode)
+			}
+
+			var storedCount, actualRows int
+			if err := pool.QueryRow(ctx, `SELECT poems_count FROM collections WHERE id = $1`, bobCol.ID).Scan(&storedCount); err != nil {
+				t.Fatalf("remove-race iter %d query poems_count: %v", iter, err)
+			}
+			if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM collection_poems WHERE collection_id = $1`, bobCol.ID).Scan(&actualRows); err != nil {
+				t.Fatalf("remove-race iter %d count rows: %v", iter, err)
+			}
+			if storedCount != 1 || actualRows != 1 {
+				t.Fatalf("remove-race iter %d count drift: storedCount=%d actualRows=%d, want 1 and 1", iter, storedCount, actualRows)
+			}
 		}
 	})
 }

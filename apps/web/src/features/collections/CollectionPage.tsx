@@ -10,7 +10,11 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
-import { poemDirection, poemFontClass } from "../../shared/poetry";
+import {
+	poemDirection,
+	poemFontClass,
+	poemTitleFontClass,
+} from "../../shared/poetry";
 import { FormAlert } from "../auth/AuthPrimitives";
 import { ShareCardModal } from "../poem/ShareCardModal";
 import { UserAvatar } from "../profile/UserAvatar";
@@ -133,7 +137,7 @@ function CollectionPoemCard({
 			<h2
 				lang={poem.language}
 				dir={dir}
-				className="bidi-plaintext mt-4 font-display text-xl font-semibold text-ink"
+				className={`bidi-plaintext ${poemTitleFontClass(poem.language)} mt-4 text-xl font-semibold text-ink`}
 			>
 				<Link
 					to={`/p/${poem.id}`}

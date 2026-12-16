@@ -14,6 +14,7 @@ import {
 	formatPoemDate,
 	poemDirection,
 	poemFontClass,
+	poemTitleFontClass,
 } from "../../shared/poetry";
 import { useLanguagesQuery } from "../auth/AuthPrimitives";
 import { ShareCardModal } from "../poem/ShareCardModal";
@@ -235,7 +236,7 @@ export function ProfilePoemsTab({ username, isOwner }: ProfilePoemsTabProps) {
 												<h3
 													lang={poem.language}
 													dir={dir}
-													className="bidi-plaintext font-display text-lg font-semibold text-ink"
+													className={`bidi-plaintext ${poemTitleFontClass(poem.language)} text-lg font-semibold text-ink`}
 												>
 													<Link
 														to={`/p/${poem.id}`}

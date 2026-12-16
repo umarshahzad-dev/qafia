@@ -552,11 +552,7 @@ func (s *Service) AddPoemToCollection(ctx context.Context, actorID, collectionID
 	}()
 
 	qtx := db.New(tx)
-	col, errResp := lockCollectionForOwner(ctx, qtx, actorID, collectionID)
-	if errResp != nil {
-		return CollectionPoemStatusDTO{}, errResp
-	}
-
+	// Maintain poems -> collections lock order: lock poem FOR SHARE before collection FOR UPDATE.
 	poem, err := qtx.GetPoemForCollectionAdd(ctx, db.GetPoemForCollectionAddParams{
 		ActorID: actorID,
 		PoemID:  poemID,
@@ -569,6 +565,11 @@ func (s *Service) AddPoemToCollection(ctx context.Context, actorID, collectionID
 	}
 	if poem.Status != StatusPublished || poem.IsHidden || poem.AuthorStatus != "active" || poem.IsBlocked {
 		return CollectionPoemStatusDTO{}, platform.NotFound(platform.CodeNotFound, "Poem not found.")
+	}
+
+	col, errResp := lockCollectionForOwner(ctx, qtx, actorID, collectionID)
+	if errResp != nil {
+		return CollectionPoemStatusDTO{}, errResp
 	}
 
 	poemsCount := col.PoemsCount
@@ -611,6 +612,12 @@ func (s *Service) RemovePoemFromCollection(ctx context.Context, actorID, collect
 	}()
 
 	qtx := db.New(tx)
+	// Maintain poems -> collections lock order when poem still exists so DeletePoem / DeleteMe
+	// and RemovePoemFromCollection serialize cleanly without deadlocking on collection_poems.
+	if _, err := qtx.LockPoemForShare(ctx, poemID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return CollectionPoemStatusDTO{}, platform.Internal(fmt.Errorf("lock poem %s for collection remove: %w", poemID, err))
+	}
+
 	col, errResp := lockCollectionForOwner(ctx, qtx, actorID, collectionID)
 	if errResp != nil {
 		return CollectionPoemStatusDTO{}, errResp
@@ -684,6 +691,26 @@ func lockCollectionForOwner(ctx context.Context, qtx *db.Queries, actorID, colle
 		return db.Collection{}, platform.Internal(fmt.Errorf("lock collection %s: %w", collectionID, err))
 	}
 	if col.OwnerID != actorID {
+		if !col.IsPublic {
+			return db.Collection{}, platform.NotFound(platform.CodeNotFound, "Collection not found.")
+		}
+		owner, ownerErr := qtx.GetUserByID(ctx, col.OwnerID)
+		if errors.Is(ownerErr, pgx.ErrNoRows) || (ownerErr == nil && owner.Status != "active") {
+			return db.Collection{}, platform.NotFound(platform.CodeNotFound, "Collection not found.")
+		}
+		if ownerErr != nil {
+			return db.Collection{}, platform.Internal(fmt.Errorf("lookup collection owner %s: %w", col.OwnerID, ownerErr))
+		}
+		blocked, blockErr := qtx.IsBlockedBetween(ctx, db.IsBlockedBetweenParams{
+			BlockerID: actorID,
+			BlockedID: col.OwnerID,
+		})
+		if blockErr != nil {
+			return db.Collection{}, platform.Internal(fmt.Errorf("check block for collection %s: %w", collectionID, blockErr))
+		}
+		if blocked {
+			return db.Collection{}, platform.NotFound(platform.CodeNotFound, "Collection not found.")
+		}
 		return db.Collection{}, platform.Forbidden(platform.CodeForbidden, "You do not own this collection.")
 	}
 	return col, nil
