@@ -22,6 +22,8 @@ const (
 	TaskTypeEmailSendPasswordReset = "email:send_password_reset"
 	// TaskTypeMediaDeleteKeys deletes S3 object keys after account/media purge.
 	TaskTypeMediaDeleteKeys = "media:delete_keys"
+	// TaskTypeMediaCleanupOrphans purges expired pending and soft-deleted media assets.
+	TaskTypeMediaCleanupOrphans = "media:cleanup_orphans"
 
 	defaultTaskMaxRetry = 3
 	defaultTaskTimeout  = 30 * time.Second
@@ -120,8 +122,27 @@ func (e *AsynqEnqueuer) enqueueJSON(ctx context.Context, taskType string, payloa
 	return nil
 }
 
+// OrphanMediaCleaner deletes expired pending and soft-deleted media assets, returning cleaned count.
+type OrphanMediaCleaner func(ctx context.Context) (int, error)
+
+// WorkerHandlers holds optional domain-level task handlers wired into the worker mux.
+type WorkerHandlers struct {
+	OrphanMediaCleaner OrphanMediaCleaner
+}
+
 // NewWorkerMux registers all background task handlers on an asynq ServeMux.
 func NewWorkerMux(appBaseURL string, mailer EmailSender, s3 S3Client, logger *slog.Logger) *asynq.ServeMux {
+	return NewWorkerMuxWithHandlers(appBaseURL, mailer, s3, WorkerHandlers{}, logger)
+}
+
+// NewWorkerMuxWithHandlers registers platform and domain background task handlers on an asynq ServeMux.
+func NewWorkerMuxWithHandlers(
+	appBaseURL string,
+	mailer EmailSender,
+	s3 S3Client,
+	handlers WorkerHandlers,
+	logger *slog.Logger,
+) *asynq.ServeMux {
 	if logger == nil {
 		logger = NewLogger(nil)
 	}
@@ -136,6 +157,9 @@ func NewWorkerMux(appBaseURL string, mailer EmailSender, s3 S3Client, logger *sl
 	})
 	mux.HandleFunc(TaskTypeMediaDeleteKeys, func(ctx context.Context, t *asynq.Task) error {
 		return handleMediaDeleteKeysTask(ctx, t, s3, logger)
+	})
+	mux.HandleFunc(TaskTypeMediaCleanupOrphans, func(ctx context.Context, _ *asynq.Task) error {
+		return handleMediaCleanupOrphansTask(ctx, handlers.OrphanMediaCleaner, logger)
 	})
 	return mux
 }
@@ -251,5 +275,22 @@ func handleMediaDeleteKeysTask(
 		return joined
 	}
 	logger.Info("worker_media_deleted", "task_type", TaskTypeMediaDeleteKeys, "deleted", deletedCount)
+	return nil
+}
+
+func handleMediaCleanupOrphansTask(
+	ctx context.Context,
+	cleaner OrphanMediaCleaner,
+	logger *slog.Logger,
+) error {
+	if cleaner == nil {
+		return errors.New("orphan media cleaner is not configured")
+	}
+	cleaned, err := cleaner(ctx)
+	if err != nil {
+		logger.Error("worker_media_cleanup_orphans_failed", "task_type", TaskTypeMediaCleanupOrphans, "cleaned", cleaned, "error", err)
+		return err
+	}
+	logger.Info("worker_media_cleanup_orphans_completed", "task_type", TaskTypeMediaCleanupOrphans, "cleaned", cleaned)
 	return nil
 }

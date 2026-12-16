@@ -688,6 +688,38 @@ func (q *Queries) LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubPa
 	return i, err
 }
 
+const listActiveMediaStorageKeysByIDs = `-- name: ListActiveMediaStorageKeysByIDs :many
+SELECT id, storage_key
+FROM media_assets
+WHERE id = ANY($1::uuid[])
+  AND status = 'active'
+`
+
+type ListActiveMediaStorageKeysByIDsRow struct {
+	ID         uuid.UUID
+	StorageKey string
+}
+
+func (q *Queries) ListActiveMediaStorageKeysByIDs(ctx context.Context, ids []uuid.UUID) ([]ListActiveMediaStorageKeysByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveMediaStorageKeysByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveMediaStorageKeysByIDsRow{}
+	for rows.Next() {
+		var i ListActiveMediaStorageKeysByIDsRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserMediaStorageKeys = `-- name: ListUserMediaStorageKeys :many
 SELECT storage_key
 FROM media_assets

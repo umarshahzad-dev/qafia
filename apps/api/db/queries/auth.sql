@@ -239,3 +239,9 @@ WHERE p.id = pc.poem_id;
 -- name: DeleteUserByID :exec
 DELETE FROM users
 WHERE id = $1;
+
+-- name: ListActiveMediaStorageKeysByIDs :many
+SELECT id, storage_key
+FROM media_assets
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND status = 'active';

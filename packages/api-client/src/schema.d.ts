@@ -211,6 +211,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a presigned S3 upload URL for avatar or cover media */
+        post: operations["media-presign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{mediaId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify uploaded media magic bytes and activate profile media */
+        post: operations["media-confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -223,6 +257,58 @@ export interface paths {
         post?: never;
         /** Permanently delete authenticated account after step-up verification */
         delete: operations["users-delete-me"];
+        options?: never;
+        head?: never;
+        /** Partially update authenticated user profile */
+        patch: operations["users-update-profile"];
+        trace?: never;
+    };
+    "/api/v1/users/me/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update authenticated user's language preferences */
+        put: operations["users-update-languages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update authenticated user's unique handle */
+        patch: operations["users-update-username"];
+        trace?: never;
+    };
+    "/api/v1/users/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get public poet profile by username */
+        get: operations["users-get-profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -252,6 +338,25 @@ export interface components {
             currentPassword: string;
             /** @description New passphrase (8-128 bytes) */
             newPassword: string;
+        };
+        ConfirmedMediaDTO: {
+            /** Format: date-time */
+            confirmedAt: string;
+            mediaId: string;
+            mimeType: string;
+            purpose: string;
+            /** Format: int32 */
+            sizeBytes: number;
+            url: string;
+        };
+        ConfirmedMediaOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ConfirmedMediaOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ConfirmedMediaDTO"];
         };
         DeleteMeRequestBody: {
             /**
@@ -369,8 +474,46 @@ export interface components {
         MessageDTO: {
             message: string;
         };
+        PresignMediaDTO: {
+            /** Format: int64 */
+            expiresIn: number;
+            headers: {
+                [key: string]: string;
+            };
+            mediaId: string;
+            method: string;
+            uploadUrl: string;
+        };
+        PresignMediaOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PresignMediaOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PresignMediaDTO"];
+        };
+        PresignMediaRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PresignMediaRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Declared MIME type (image/jpeg, image/png, image/webp) */
+            contentType: string;
+            /** @description Upload purpose (avatar or cover) */
+            purpose: string;
+            /**
+             * Format: int64
+             * @description File size in bytes
+             */
+            sizeBytes: number;
+        };
         PrivateUserDTO: {
+            avatarUrl: string | null;
             bio: string;
+            coverUrl: string | null;
             /** Format: date-time */
             createdAt: string;
             displayName: string;
@@ -391,6 +534,45 @@ export interface components {
             selectedLanguages: string[] | null;
             theme: string;
             username: string;
+        };
+        PrivateUserOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PrivateUserOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PrivateUserDTO"];
+        };
+        PublicProfileDTO: {
+            avatarUrl: string | null;
+            bio: string;
+            coverUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            displayName: string;
+            /** Format: int32 */
+            followersCount: number;
+            /** Format: int32 */
+            followingCount: number;
+            id: string;
+            influences: string[] | null;
+            isFollowing: boolean;
+            location: string;
+            /** Format: int32 */
+            poemsCount: number;
+            primaryLanguage: string;
+            selectedLanguages: string[] | null;
+            username: string;
+        };
+        PublicProfileOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PublicProfileOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PublicProfileDTO"];
         };
         RegisterRequestBody: {
             /**
@@ -467,6 +649,48 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["SessionDTO"];
+        };
+        UpdateLanguagesRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateLanguagesRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Optional UI language code */
+            interfaceLanguage?: string;
+            /** @description Primary writing/reading language code */
+            primaryLanguage: string;
+            /** @description 1-5 active language codes */
+            selectedLanguages: string[] | null;
+        };
+        UpdateProfileRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateProfileRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Short poet bio (0-300 chars) */
+            bio?: string;
+            /** @description Public display name (1-60 chars) */
+            displayName?: string;
+            /** @description Up to 10 literary influences (1-50 chars each) */
+            influences?: string[];
+            /** @description City or region (0-100 chars) */
+            location?: string;
+            /** @description UI theme preference (light, dark, system) */
+            theme?: string;
+        };
+        UpdateUsernameRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateUsernameRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Unique lowercase handle (3-30 chars) */
+            username: string;
         };
         VerifyEmailDTO: {
             verified: boolean;
@@ -878,6 +1102,71 @@ export interface operations {
             };
         };
     };
+    "media-presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresignMediaRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresignMediaOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "media-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 media asset ID */
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedMediaOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "users-delete-me": {
         parameters: {
             query?: never;
@@ -898,6 +1187,137 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-update-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateUserOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-update-languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLanguagesRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateUserOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-update-username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUsernameRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateUserOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-get-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Target user's handle */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProfileOutputBody"];
+                };
             };
             /** @description Error */
             default: {

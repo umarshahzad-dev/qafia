@@ -2,14 +2,17 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 // S3Client abstracts object storage operations needed for media upload and validation.
@@ -50,10 +53,18 @@ func NewS3Client(ctx context.Context, cfg Config) (*AWSS3Client, error) {
 		}
 	})
 
+	presignClient := client
+	if cfg.S3PresignEndpoint != "" && cfg.S3PresignEndpoint != cfg.S3Endpoint {
+		presignClient = s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+			o.BaseEndpoint = aws.String(cfg.S3PresignEndpoint)
+			o.UsePathStyle = true
+		})
+	}
+
 	return &AWSS3Client{
 		bucket:    cfg.S3Bucket,
 		client:    client,
-		presigner: s3.NewPresignClient(client),
+		presigner: s3.NewPresignClient(presignClient),
 	}, nil
 }
 
@@ -109,4 +120,27 @@ func (c *AWSS3Client) DeleteObject(ctx context.Context, key string) error {
 		return fmt.Errorf("delete object %q: %w", key, err)
 	}
 	return nil
+}
+
+// IsS3NotFound reports whether err represents a missing S3 object (NoSuchKey / 404).
+func IsS3NotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	var noSuchKey *s3types.NoSuchKey
+	if errors.As(err, &noSuchKey) {
+		return true
+	}
+	var apiErr interface{ ErrorCode() string }
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "NoSuchKey", "NotFound":
+			return true
+		}
+	}
+	var respErr interface{ HTTPStatusCode() int }
+	if errors.As(err, &respErr) && respErr.HTTPStatusCode() == http.StatusNotFound {
+		return true
+	}
+	return false
 }

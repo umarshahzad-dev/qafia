@@ -42,6 +42,8 @@ function makeUser(overrides: Partial<PrivateUser> = {}): PrivateUser {
 		bio: "",
 		location: "",
 		influences: [],
+		avatarUrl: null,
+		coverUrl: null,
 		followersCount: 0,
 		followingCount: 0,
 		poemsCount: 0,

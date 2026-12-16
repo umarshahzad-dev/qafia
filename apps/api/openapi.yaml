@@ -35,6 +35,46 @@ components:
         - currentPassword
         - newPassword
       type: object
+    ConfirmedMediaDTO:
+      additionalProperties: false
+      properties:
+        confirmedAt:
+          format: date-time
+          type: string
+        mediaId:
+          type: string
+        mimeType:
+          type: string
+        purpose:
+          type: string
+        sizeBytes:
+          format: int32
+          type: integer
+        url:
+          type: string
+      required:
+        - mediaId
+        - purpose
+        - url
+        - mimeType
+        - sizeBytes
+        - confirmedAt
+      type: object
+    ConfirmedMediaOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ConfirmedMediaOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/ConfirmedMediaDTO"
+      required:
+        - data
+      type: object
     DeleteMeRequestBody:
       additionalProperties: false
       properties:
@@ -244,11 +284,82 @@ components:
       required:
         - message
       type: object
+    PresignMediaDTO:
+      additionalProperties: false
+      properties:
+        expiresIn:
+          format: int64
+          type: integer
+        headers:
+          additionalProperties:
+            type: string
+          type: object
+        mediaId:
+          type: string
+        method:
+          type: string
+        uploadUrl:
+          type: string
+      required:
+        - mediaId
+        - uploadUrl
+        - method
+        - headers
+        - expiresIn
+      type: object
+    PresignMediaOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PresignMediaOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PresignMediaDTO"
+      required:
+        - data
+      type: object
+    PresignMediaRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PresignMediaRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        contentType:
+          description: Declared MIME type (image/jpeg, image/png, image/webp)
+          type: string
+        purpose:
+          description: Upload purpose (avatar or cover)
+          type: string
+        sizeBytes:
+          description: File size in bytes
+          format: int64
+          type: integer
+      required:
+        - purpose
+        - contentType
+        - sizeBytes
+      type: object
     PrivateUserDTO:
       additionalProperties: false
       properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
         bio:
           type: string
+        coverUrl:
+          type:
+            - string
+            - "null"
         createdAt:
           format: date-time
           type: string
@@ -303,6 +414,8 @@ components:
         - bio
         - location
         - influences
+        - avatarUrl
+        - coverUrl
         - theme
         - interfaceLanguage
         - primaryLanguage
@@ -311,6 +424,102 @@ components:
         - followingCount
         - poemsCount
         - createdAt
+      type: object
+    PrivateUserOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PrivateUserOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PrivateUserDTO"
+      required:
+        - data
+      type: object
+    PublicProfileDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        bio:
+          type: string
+        coverUrl:
+          type:
+            - string
+            - "null"
+        createdAt:
+          format: date-time
+          type: string
+        displayName:
+          type: string
+        followersCount:
+          format: int32
+          type: integer
+        followingCount:
+          format: int32
+          type: integer
+        id:
+          type: string
+        influences:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        isFollowing:
+          type: boolean
+        location:
+          type: string
+        poemsCount:
+          format: int32
+          type: integer
+        primaryLanguage:
+          type: string
+        selectedLanguages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - bio
+        - location
+        - influences
+        - avatarUrl
+        - coverUrl
+        - primaryLanguage
+        - selectedLanguages
+        - followersCount
+        - followingCount
+        - poemsCount
+        - isFollowing
+        - createdAt
+      type: object
+    PublicProfileOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PublicProfileOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PublicProfileDTO"
+      required:
+        - data
       type: object
     RegisterRequestBody:
       additionalProperties: false
@@ -458,6 +667,77 @@ components:
           $ref: "#/components/schemas/SessionDTO"
       required:
         - data
+      type: object
+    UpdateLanguagesRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateLanguagesRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        interfaceLanguage:
+          description: Optional UI language code
+          type: string
+        primaryLanguage:
+          description: Primary writing/reading language code
+          type: string
+        selectedLanguages:
+          description: 1-5 active language codes
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - primaryLanguage
+        - selectedLanguages
+      type: object
+    UpdateProfileRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateProfileRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        bio:
+          description: Short poet bio (0-300 chars)
+          type: string
+        displayName:
+          description: Public display name (1-60 chars)
+          type: string
+        influences:
+          description: Up to 10 literary influences (1-50 chars each)
+          items:
+            type: string
+          type: array
+        location:
+          description: City or region (0-100 chars)
+          type: string
+        theme:
+          description: UI theme preference (light, dark, system)
+          type: string
+      type: object
+    UpdateUsernameRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateUsernameRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        username:
+          description: Unique lowercase handle (3-30 chars)
+          type: string
+      required:
+        - username
       type: object
     VerifyEmailDTO:
       additionalProperties: false
@@ -791,6 +1071,58 @@ paths:
       summary: List active supported languages
       tags:
         - Languages
+  /api/v1/media/presign:
+    post:
+      operationId: media-presign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresignMediaRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignMediaOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Create a presigned S3 upload URL for avatar or cover media
+      tags:
+        - Media
+  /api/v1/media/{mediaId}/confirm:
+    post:
+      operationId: media-confirm
+      parameters:
+        - description: UUIDv7 media asset ID
+          in: path
+          name: mediaId
+          required: true
+          schema:
+            description: UUIDv7 media asset ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmedMediaOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Verify uploaded media magic bytes and activate profile media
+      tags:
+        - Media
   /api/v1/users/me:
     delete:
       operationId: users-delete-me
@@ -814,5 +1146,106 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
           description: Error
       summary: Permanently delete authenticated account after step-up verification
+      tags:
+        - Users
+    patch:
+      operationId: users-update-profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateUserOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Partially update authenticated user profile
+      tags:
+        - Users
+  /api/v1/users/me/languages:
+    put:
+      operationId: users-update-languages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLanguagesRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateUserOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Update authenticated user's language preferences
+      tags:
+        - Users
+  /api/v1/users/me/username:
+    patch:
+      operationId: users-update-username
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUsernameRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateUserOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Update authenticated user's unique handle
+      tags:
+        - Users
+  /api/v1/users/{username}:
+    get:
+      operationId: users-get-profile
+      parameters:
+        - description: Target user's handle
+          in: path
+          name: username
+          required: true
+          schema:
+            description: Target user's handle
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfileOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get public poet profile by username
       tags:
         - Users

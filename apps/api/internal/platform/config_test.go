@@ -115,6 +115,11 @@ func TestLoadConfigValidationFailures(t *testing.T) {
 			wantInErr: "MAIL_PROVIDER",
 		},
 		{
+			name:      "invalid S3_PRESIGN_ENDPOINT",
+			mutate:    func(m map[string]string) { m["S3_PRESIGN_ENDPOINT"] = "not-a-url" },
+			wantInErr: "S3_PRESIGN_ENDPOINT",
+		},
+		{
 			name:      "smtp missing SMTP_ADDR",
 			mutate:    func(m map[string]string) { m["SMTP_ADDR"] = "" },
 			wantInErr: "SMTP_ADDR",
@@ -206,6 +211,11 @@ func TestLoadWorkerConfig(t *testing.T) {
 			name:      "missing MAIL_FROM",
 			mutate:    func(m map[string]string) { m["MAIL_FROM"] = "" },
 			wantInErr: "MAIL_FROM",
+		},
+		{
+			name:      "invalid S3_PRESIGN_ENDPOINT",
+			mutate:    func(m map[string]string) { m["S3_PRESIGN_ENDPOINT"] = "ftp://minio:9000" },
+			wantInErr: "S3_PRESIGN_ENDPOINT",
 		},
 	}
 

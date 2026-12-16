@@ -107,6 +107,8 @@ type PrivateUserDTO struct {
 	Bio               string    `json:"bio"`
 	Location          string    `json:"location"`
 	Influences        []string  `json:"influences"`
+	AvatarURL         *string   `json:"avatarUrl"`
+	CoverURL          *string   `json:"coverUrl"`
 	Theme             string    `json:"theme"`
 	InterfaceLanguage string    `json:"interfaceLanguage"`
 	PrimaryLanguage   string    `json:"primaryLanguage"`
@@ -132,14 +134,15 @@ type Result struct {
 
 // Service implements core authentication, session rotation, OAuth, recovery, and account deletion.
 type Service struct {
-	pool           *pgxpool.Pool
-	queries        db.Querier
-	jwtSecret      string
-	enqueuer       platform.TaskEnqueuer
-	googleVerifier GoogleTokenVerifier
-	googleClientID string
-	logger         *slog.Logger
-	now            func() time.Time
+	pool            *pgxpool.Pool
+	queries         db.Querier
+	jwtSecret       string
+	enqueuer        platform.TaskEnqueuer
+	googleVerifier  GoogleTokenVerifier
+	googleClientID  string
+	s3PublicBaseURL string
+	logger          *slog.Logger
+	now             func() time.Time
 }
 
 // NewService constructs an auth Service.
@@ -174,6 +177,11 @@ func (s *Service) WithClock(now func() time.Time) {
 func (s *Service) WithGoogleOAuth(verifier GoogleTokenVerifier, clientID string) {
 	s.googleVerifier = verifier
 	s.googleClientID = strings.TrimSpace(clientID)
+}
+
+// WithMediaPublicBaseURL configures the public base URL used to resolve avatarUrl/coverUrl on PrivateUserDTO.
+func (s *Service) WithMediaPublicBaseURL(baseURL string) {
+	s.s3PublicBaseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 }
 
 // ValidateRegisterInput normalizes and validates registration fields, returning a 422 error map on failure.
@@ -452,11 +460,16 @@ func (s *Service) issueSessionForUser(ctx context.Context, user db.User, meta Re
 		return Result{}, platform.Internal(err)
 	}
 
+	dto, errResp := s.buildPrivateUserDTO(ctx, user)
+	if errResp != nil {
+		return Result{}, errResp
+	}
+
 	return Result{
 		Session: SessionDTO{
 			AccessToken: accessToken,
 			ExpiresIn:   accessTokenExpiresInSeconds,
-			User:        toPrivateUserDTO(user),
+			User:        dto,
 		},
 		RefreshToken: rawRefresh,
 	}, nil
@@ -558,11 +571,16 @@ func (s *Service) Refresh(ctx context.Context, rawToken string, meta RequestMeta
 		return Result{}, false, platform.Internal(err)
 	}
 
+	dto, errResp := s.buildPrivateUserDTO(ctx, user)
+	if errResp != nil {
+		return Result{}, false, errResp
+	}
+
 	return Result{
 		Session: SessionDTO{
 			AccessToken: accessToken,
 			ExpiresIn:   accessTokenExpiresInSeconds,
-			User:        toPrivateUserDTO(user),
+			User:        dto,
 		},
 		RefreshToken: newRawRefresh,
 	}, false, nil
@@ -635,7 +653,7 @@ func (s *Service) Me(ctx context.Context, userID uuid.UUID) (PrivateUserDTO, *pl
 	if user.Status == "suspended" {
 		return PrivateUserDTO{}, platform.Forbidden(platform.CodeAccountSuspended, "This account has been suspended.")
 	}
-	return toPrivateUserDTO(user), nil
+	return s.buildPrivateUserDTO(ctx, user)
 }
 
 // VerifyEmail atomically consumes a 24h email verification token and marks the user email_verified=true.
@@ -1014,10 +1032,15 @@ func (s *Service) ChangePassword(
 		return SessionDTO{}, platform.Internal(err)
 	}
 
+	dto, errResp := s.buildPrivateUserDTO(ctx, updatedUser)
+	if errResp != nil {
+		return SessionDTO{}, errResp
+	}
+
 	return SessionDTO{
 		AccessToken: accessToken,
 		ExpiresIn:   accessTokenExpiresInSeconds,
-		User:        toPrivateUserDTO(updatedUser),
+		User:        dto,
 	}, nil
 }
 
@@ -1364,7 +1387,21 @@ func sanitizeUserAgent(ua string) string {
 	return trimmed
 }
 
-func toPrivateUserDTO(u db.User) PrivateUserDTO {
+// BuildMediaURL joins an S3 public base URL and storage key into a public asset URL.
+func BuildMediaURL(baseURL, storageKey string) string {
+	trimmedKey := strings.TrimLeft(strings.TrimSpace(storageKey), "/")
+	if trimmedKey == "" {
+		return ""
+	}
+	trimmedBase := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if trimmedBase == "" {
+		return "/" + trimmedKey
+	}
+	return trimmedBase + "/" + trimmedKey
+}
+
+// ToPrivateUserDTO maps a db.User and optional resolved avatar/cover URLs into PrivateUserDTO.
+func ToPrivateUserDTO(u db.User, avatarURL, coverURL *string) PrivateUserDTO {
 	influences := slices.Clone(u.Influences)
 	if influences == nil {
 		influences = []string{}
@@ -1383,6 +1420,8 @@ func toPrivateUserDTO(u db.User) PrivateUserDTO {
 		Bio:               u.Bio,
 		Location:          u.Location,
 		Influences:        influences,
+		AvatarURL:         avatarURL,
+		CoverURL:          coverURL,
 		Theme:             u.Theme,
 		InterfaceLanguage: u.InterfaceLanguage,
 		PrimaryLanguage:   u.PrimaryLanguage,
@@ -1392,4 +1431,53 @@ func toPrivateUserDTO(u db.User) PrivateUserDTO {
 		PoemsCount:        u.PoemsCount,
 		CreatedAt:         u.CreatedAt,
 	}
+}
+
+func toPrivateUserDTO(u db.User) PrivateUserDTO {
+	return ToPrivateUserDTO(u, nil, nil)
+}
+
+func (s *Service) buildPrivateUserDTO(ctx context.Context, u db.User) (PrivateUserDTO, *platform.ErrorResponse) {
+	return BuildPrivateUserDTO(ctx, s.queries, s.s3PublicBaseURL, u)
+}
+
+// BuildPrivateUserDTO maps a db.User to PrivateUserDTO and resolves active avatar/cover URLs if present.
+func BuildPrivateUserDTO(ctx context.Context, queries db.Querier, s3PublicBaseURL string, u db.User) (PrivateUserDTO, *platform.ErrorResponse) {
+	if (!u.AvatarMediaID.Valid && !u.CoverMediaID.Valid) || queries == nil {
+		return toPrivateUserDTO(u), nil
+	}
+
+	ids := make([]uuid.UUID, 0, 2)
+	if u.AvatarMediaID.Valid {
+		ids = append(ids, u.AvatarMediaID.UUID)
+	}
+	if u.CoverMediaID.Valid && (!u.AvatarMediaID.Valid || u.CoverMediaID.UUID != u.AvatarMediaID.UUID) {
+		ids = append(ids, u.CoverMediaID.UUID)
+	}
+
+	rows, err := queries.ListActiveMediaStorageKeysByIDs(ctx, ids)
+	if err != nil {
+		return PrivateUserDTO{}, platform.Internal(fmt.Errorf("resolve user media urls: %w", err))
+	}
+
+	keysByID := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		keysByID[row.ID] = row.StorageKey
+	}
+
+	var avatarURL, coverURL *string
+	if u.AvatarMediaID.Valid {
+		if key, ok := keysByID[u.AvatarMediaID.UUID]; ok && key != "" {
+			resolved := BuildMediaURL(s3PublicBaseURL, key)
+			avatarURL = &resolved
+		}
+	}
+	if u.CoverMediaID.Valid {
+		if key, ok := keysByID[u.CoverMediaID.UUID]; ok && key != "" {
+			resolved := BuildMediaURL(s3PublicBaseURL, key)
+			coverURL = &resolved
+		}
+	}
+
+	return ToPrivateUserDTO(u, avatarURL, coverURL), nil
 }

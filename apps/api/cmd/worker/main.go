@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
 )
 
 func main() {
@@ -40,6 +42,12 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	bootCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
+	pool, err := platform.NewDBPool(bootCtx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("connect postgres: %w", err)
+	}
+	defer pool.Close()
+
 	s3Client, err := platform.NewS3Client(bootCtx, cfg)
 	if err != nil {
 		return fmt.Errorf("init s3 client: %w", err)
@@ -50,18 +58,46 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 		return fmt.Errorf("parse redis uri: %w", err)
 	}
 
+	queries := db.New(pool)
+	orphanCleaner := users.NewOrphanMediaCleaner(queries, s3Client, logger)
+
 	srv := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency: 10,
 	})
-	mux := platform.NewWorkerMux(cfg.AppBaseURL, mailer, s3Client, logger)
+	mux := platform.NewWorkerMuxWithHandlers(
+		cfg.AppBaseURL,
+		mailer,
+		s3Client,
+		platform.WorkerHandlers{
+			OrphanMediaCleaner: orphanCleaner,
+		},
+		logger,
+	)
+
+	scheduler := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{
+		Location: time.UTC,
+	})
+	if _, err := scheduler.Register(
+		"0 3 * * *",
+		asynq.NewTask(platform.TaskTypeMediaCleanupOrphans, nil),
+		asynq.MaxRetry(3),
+		asynq.Timeout(5*time.Minute),
+	); err != nil {
+		return fmt.Errorf("register orphan media cleanup cron: %w", err)
+	}
 
 	if err := srv.Start(mux); err != nil {
 		return fmt.Errorf("start asynq server: %w", err)
+	}
+	if err := scheduler.Start(); err != nil {
+		srv.Shutdown()
+		return fmt.Errorf("start asynq scheduler: %w", err)
 	}
 	logger.Info("worker process started", "env", cfg.AppEnv)
 
 	<-ctx.Done()
 	logger.Info("worker process shutting down")
+	scheduler.Shutdown()
 	srv.Shutdown()
 	logger.Info("worker process stopped")
 	return nil

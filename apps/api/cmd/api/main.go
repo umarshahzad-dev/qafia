@@ -22,6 +22,7 @@ import (
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
 )
 
 func main() {
@@ -86,7 +87,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		_ = redisClient.Close()
 	}()
 
-	if _, err := platform.NewS3Client(bootCtx, cfg); err != nil {
+	s3Client, err := platform.NewS3Client(bootCtx, cfg)
+	if err != nil {
 		return fmt.Errorf("init s3 client: %w", err)
 	}
 
@@ -103,6 +105,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 
 	authSvc := auth.NewService(pool, queries, cfg.JWTAccessSecret, enqueuer, logger)
 	authSvc.WithGoogleOAuth(auth.NewIDTokenVerifier(), cfg.GoogleClientID)
+	authSvc.WithMediaPublicBaseURL(cfg.S3PublicBaseURL)
+
+	usersSvc := users.NewService(pool, queries, s3Client, enqueuer, cfg.S3PublicBaseURL, logger)
 
 	router := platform.NewRouter(platform.Dependencies{
 		Config:      cfg,
@@ -114,6 +119,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		RateLimiter: rateLimiter,
 		RegisterV1: func(v1 *huma.Group) {
 			auth.RegisterRoutes(v1, authSvc, rateLimiter, cfg)
+			users.RegisterRoutes(v1, usersSvc, authSvc, rateLimiter)
 		},
 	})
 
@@ -159,6 +165,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 func exportOpenAPI(outPath string) error {
 	yamlBytes, err := platform.ExportOpenAPIYAML(func(v1 *huma.Group) {
 		auth.RegisterRoutes(v1, nil, nil, platform.Config{})
+		users.RegisterRoutes(v1, nil, nil, nil)
 	})
 	if err != nil {
 		return fmt.Errorf("generate openapi yaml: %w", err)

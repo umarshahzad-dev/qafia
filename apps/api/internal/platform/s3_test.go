@@ -89,4 +89,66 @@ func TestAWSS3Client(t *testing.T) {
 			t.Fatalf("unexpected request %s %s", gotMethod, gotPath)
 		}
 	})
+
+	t.Run("S3PresignEndpoint overrides presign host while keeping S3Endpoint for Get/Delete", func(t *testing.T) {
+		presignCfg := Config{
+			S3Endpoint:        srv.URL,
+			S3PresignEndpoint: "http://localhost:9000",
+			S3Region:          "us-east-1",
+			S3Bucket:          "qafia-media",
+			S3AccessKey:       "minioadmin",
+			S3SecretKey:       "minioadmin",
+		}
+		splitClient, splitErr := NewS3Client(context.Background(), presignCfg)
+		if splitErr != nil {
+			t.Fatalf("NewS3Client split endpoints: %v", splitErr)
+		}
+
+		rawURL, presignErr := splitClient.PresignPutObject(context.Background(), "users/u1/avatar/m1.png", "image/png", 512, 5*time.Minute)
+		if presignErr != nil {
+			t.Fatalf("PresignPutObject: %v", presignErr)
+		}
+		parsed, parseErr := url.Parse(rawURL)
+		if parseErr != nil {
+			t.Fatalf("parse presigned url: %v", parseErr)
+		}
+		if parsed.Scheme != "http" || parsed.Host != "localhost:9000" {
+			t.Fatalf("presigned host = %s://%s, want http://localhost:9000", parsed.Scheme, parsed.Host)
+		}
+		if !strings.HasPrefix(parsed.Path, "/qafia-media/users/u1/avatar/m1.png") {
+			t.Fatalf("presigned path = %q, want path-style prefix", parsed.Path)
+		}
+
+		gotMethod = ""
+		gotPath = ""
+		if _, getErr := splitClient.GetObjectRange(context.Background(), "users/u1/avatar/m1.png", 0, 511); getErr != nil {
+			t.Fatalf("GetObjectRange on internal S3Endpoint: %v", getErr)
+		}
+		if gotMethod != http.MethodGet || gotPath != "/qafia-media/users/u1/avatar/m1.png" {
+			t.Fatalf("unexpected GetObjectRange request %s %s", gotMethod, gotPath)
+		}
+	})
+
+	t.Run("IsS3NotFound detects S3 404 responses", func(t *testing.T) {
+		missingSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code></Error>`))
+		}))
+		defer missingSrv.Close()
+
+		missingClient, mcErr := NewS3Client(context.Background(), Config{
+			S3Endpoint:  missingSrv.URL,
+			S3Region:    "us-east-1",
+			S3Bucket:    "qafia-media",
+			S3AccessKey: "minioadmin",
+			S3SecretKey: "minioadmin",
+		})
+		if mcErr != nil {
+			t.Fatalf("NewS3Client missingSrv: %v", mcErr)
+		}
+		_, getErr := missingClient.GetObjectRange(context.Background(), "missing.png", 0, 511)
+		if !IsS3NotFound(getErr) {
+			t.Fatalf("expected IsS3NotFound=true for 404 error, got false (%v)", getErr)
+		}
+	})
 }

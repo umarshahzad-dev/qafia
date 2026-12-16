@@ -13,11 +13,13 @@ import (
 
 type Querier interface {
 	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
+	ConfirmMediaAsset(ctx context.Context, arg ConfirmMediaAssetParams) (MediaAsset, error)
 	ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error
 	CountActiveLanguagesByCodes(ctx context.Context, codes []string) (int64, error)
 	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
 	CreateDefaultNotificationPreferences(ctx context.Context, userID uuid.UUID) error
 	CreateGoogleUser(ctx context.Context, arg CreateGoogleUserParams) (User, error)
+	CreateMediaAsset(ctx context.Context, arg CreateMediaAssetParams) (MediaAsset, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DecrementCommentLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
@@ -25,11 +27,15 @@ type Querier interface {
 	DecrementFollowingCountForDeletedUser(ctx context.Context, followingID uuid.UUID) error
 	DecrementPoemLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
 	DecrementPoemRepostsCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DeleteMediaAssetsByIDs(ctx context.Context, ids []uuid.UUID) error
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
 	DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
 	DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
 	GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
+	GetMediaAssetByID(ctx context.Context, id uuid.UUID) (MediaAsset, error)
+	GetMediaAssetByIDForUpdate(ctx context.Context, id uuid.UUID) (MediaAsset, error)
+	GetPublicProfileByUsername(ctx context.Context, arg GetPublicProfileByUsernameParams) (GetPublicProfileByUsernameRow, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenFamilyByHash(ctx context.Context, tokenHash string) (uuid.UUID, error)
@@ -37,16 +43,26 @@ type Querier interface {
 	GetUserByEmailForPromotion(ctx context.Context, email string) (GetUserByEmailForPromotionRow, error)
 	GetUserByGoogleSub(ctx context.Context, googleSub pgtype.Text) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserWithMediaByID(ctx context.Context, id uuid.UUID) (GetUserWithMediaByIDRow, error)
 	LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubParams) (User, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
+	ListActiveMediaStorageKeysByIDs(ctx context.Context, ids []uuid.UUID) ([]ListActiveMediaStorageKeysByIDsRow, error)
+	ListOrphanMediaAssets(ctx context.Context, arg ListOrphanMediaAssetsParams) ([]ListOrphanMediaAssetsRow, error)
 	ListUserMediaStorageKeys(ctx context.Context, ownerID uuid.UUID) ([]string, error)
+	MarkMediaAssetDeleted(ctx context.Context, id uuid.UUID) error
 	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error
 	MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error
 	PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (PromoteUserToAdminRow, error)
 	RevokeAllUserRefreshTokens(ctx context.Context, arg RevokeAllUserRefreshTokensParams) error
 	RevokeOtherUserRefreshTokens(ctx context.Context, arg RevokeOtherUserRefreshTokensParams) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	SetUserAvatarMedia(ctx context.Context, arg SetUserAvatarMediaParams) error
+	SetUserCoverMedia(ctx context.Context, arg SetUserCoverMediaParams) error
+	UpdateUserLanguages(ctx context.Context, arg UpdateUserLanguagesParams) (User, error)
 	UpdateUserPasswordAndBumpTokenVersion(ctx context.Context, arg UpdateUserPasswordAndBumpTokenVersionParams) (User, error)
+	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
+	UpdateUserUsername(ctx context.Context, arg UpdateUserUsernameParams) (User, error)
 }
 
 var _ Querier = (*Queries)(nil)

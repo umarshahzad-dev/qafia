@@ -23,12 +23,13 @@ type Config struct {
 	JWTAccessSecret string
 	GoogleClientID  string
 
-	S3Endpoint      string
-	S3Region        string
-	S3Bucket        string
-	S3AccessKey     string
-	S3SecretKey     string
-	S3PublicBaseURL string
+	S3Endpoint        string
+	S3PresignEndpoint string
+	S3Region          string
+	S3Bucket          string
+	S3AccessKey       string
+	S3SecretKey       string
+	S3PublicBaseURL   string
 
 	MailProvider string
 	SMTPAddr     string
@@ -93,8 +94,9 @@ func loadRawConfig(getenv func(string) string) (Config, error) {
 		RedisURL:        strings.TrimSpace(getenv("REDIS_URL")),
 		JWTAccessSecret: getenv("JWT_ACCESS_SECRET"),
 		GoogleClientID:  strings.TrimSpace(getenv("GOOGLE_CLIENT_ID")),
-		S3Endpoint:      strings.TrimSpace(getenv("S3_ENDPOINT")),
-		S3Region:        s3Region,
+		S3Endpoint:        strings.TrimSpace(getenv("S3_ENDPOINT")),
+		S3PresignEndpoint: strings.TrimSpace(getenv("S3_PRESIGN_ENDPOINT")),
+		S3Region:          s3Region,
 		S3Bucket:        strings.TrimSpace(getenv("S3_BUCKET")),
 		S3AccessKey:     strings.TrimSpace(getenv("S3_ACCESS_KEY")),
 		S3SecretKey:     strings.TrimSpace(getenv("S3_SECRET_KEY")),
@@ -131,6 +133,10 @@ func (c Config) Validate() error {
 		errs = append(errs, fmt.Errorf("COOKIE_SECURE must be true when APP_ENV=%s", c.AppEnv))
 	}
 
+	if c.S3PresignEndpoint != "" && !isValidHTTPURL(c.S3PresignEndpoint) {
+		errs = append(errs, fmt.Errorf("S3_PRESIGN_ENDPOINT must be a valid http(s) URL (got %q)", c.S3PresignEndpoint))
+	}
+
 	errs = append(errs, c.validateMail()...)
 
 	return errors.Join(errs...)
@@ -155,6 +161,9 @@ func (c Config) ValidateWorker() error {
 	}
 	if c.S3Region == "" {
 		errs = append(errs, errors.New("S3_REGION must not be empty"))
+	}
+	if c.S3PresignEndpoint != "" && !isValidHTTPURL(c.S3PresignEndpoint) {
+		errs = append(errs, fmt.Errorf("S3_PRESIGN_ENDPOINT must be a valid http(s) URL (got %q)", c.S3PresignEndpoint))
 	}
 
 	errs = append(errs, c.validateMail()...)

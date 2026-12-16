@@ -171,6 +171,7 @@ followBoost = 1.5 (if following author) | 1.0 (otherwise)
 | `JWT_ACCESS_SECRET` | API | Min 32-byte random secret (fail-fast on startup if shorter) |
 | `GOOGLE_CLIENT_ID` | API / Web | OAuth 2.0 Web Client ID (also exposed to web as `VITE_GOOGLE_CLIENT_ID`) |
 | `S3_ENDPOINT` | API / Worker | `http://minio:9000` (MinIO locally; R2/Supabase endpoint in prod) |
+| `S3_PRESIGN_ENDPOINT` | API | Optional browser-reachable endpoint for presigned PUT URLs (`http://localhost:9000` locally) |
 | `S3_REGION` | API / Worker | `us-east-1` or `auto` |
 | `S3_BUCKET` | API / Worker | `qafia-media` |
 | `S3_ACCESS_KEY` | API / Worker | S3 access key |

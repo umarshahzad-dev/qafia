@@ -177,6 +177,41 @@ func TestWorkerMuxMediaDeleteKeys(t *testing.T) {
 	})
 }
 
+func TestWorkerMuxMediaCleanupOrphans(t *testing.T) {
+	t.Run("invokes configured orphan cleaner", func(t *testing.T) {
+		called := false
+		mux := NewWorkerMuxWithHandlers("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			OrphanMediaCleaner: func(_ context.Context) (int, error) {
+				called = true
+				return 3, nil
+			},
+		}, NewLogger(nil))
+
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeMediaCleanupOrphans, nil)); err != nil {
+			t.Fatalf("ProcessTask: %v", err)
+		}
+		if !called {
+			t.Fatal("expected OrphanMediaCleaner to be invoked")
+		}
+	})
+
+	t.Run("returns error when cleaner is unconfigured or fails", func(t *testing.T) {
+		unconfigured := NewWorkerMux("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, NewLogger(nil))
+		if err := unconfigured.ProcessTask(context.Background(), asynq.NewTask(TaskTypeMediaCleanupOrphans, nil)); err == nil {
+			t.Fatal("expected error for unconfigured orphan cleaner")
+		}
+
+		mux := NewWorkerMuxWithHandlers("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			OrphanMediaCleaner: func(_ context.Context) (int, error) {
+				return 1, errors.New("db unreachable")
+			},
+		}, NewLogger(nil))
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeMediaCleanupOrphans, nil)); err == nil || !strings.Contains(err.Error(), "db unreachable") {
+			t.Fatalf("expected db unreachable error, got %v", err)
+		}
+	})
+}
+
 func TestAsynqEnqueuerIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
