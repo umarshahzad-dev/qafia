@@ -22,6 +22,7 @@ import (
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/poems"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
 )
 
@@ -108,6 +109,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 	authSvc.WithMediaPublicBaseURL(cfg.S3PublicBaseURL)
 
 	usersSvc := users.NewService(pool, queries, s3Client, enqueuer, cfg.S3PublicBaseURL, logger)
+	poemsSvc := poems.NewService(pool, queries, rateLimiter, cfg.S3PublicBaseURL, logger)
 
 	router := platform.NewRouter(platform.Dependencies{
 		Config:      cfg,
@@ -120,6 +122,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		RegisterV1: func(v1 *huma.Group) {
 			auth.RegisterRoutes(v1, authSvc, rateLimiter, cfg)
 			users.RegisterRoutes(v1, usersSvc, authSvc, rateLimiter)
+			poems.RegisterRoutes(v1, poemsSvc, authSvc, rateLimiter)
 		},
 	})
 
@@ -166,6 +169,7 @@ func exportOpenAPI(outPath string) error {
 	yamlBytes, err := platform.ExportOpenAPIYAML(func(v1 *huma.Group) {
 		auth.RegisterRoutes(v1, nil, nil, platform.Config{})
 		users.RegisterRoutes(v1, nil, nil, nil)
+		poems.RegisterRoutes(v1, nil, nil, nil)
 	})
 	if err != nil {
 		return fmt.Errorf("generate openapi yaml: %w", err)

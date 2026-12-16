@@ -49,6 +49,14 @@ var (
 		Window:   time.Minute,
 		FailMode: FailOpen,
 	}
+
+	// RateLimitPublish limits poem publishing to 10 requests per 1 hour per user (fail-open).
+	RateLimitPublish = RateLimitRule{
+		Group:    "publish",
+		Limit:    10,
+		Window:   time.Hour,
+		FailMode: FailOpen,
+	}
 )
 
 var slidingWindowLua = redis.NewScript(`
