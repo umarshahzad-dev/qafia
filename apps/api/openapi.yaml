@@ -16,6 +16,74 @@ components:
       required:
         - poemId
       type: object
+    BlockStateDTO:
+      additionalProperties: false
+      properties:
+        blocked:
+          type: boolean
+      required:
+        - blocked
+      type: object
+    BlockStateOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/BlockStateOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/BlockStateDTO"
+      required:
+        - data
+      type: object
+    BlockedUserDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        blockedAt:
+          format: date-time
+          type: string
+        displayName:
+          type: string
+        id:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - blockedAt
+      type: object
+    BlockedUserListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/BlockedUserListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/BlockedUserDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
     ChangePasswordOutputBody:
       additionalProperties: false
       properties:
@@ -211,6 +279,109 @@ components:
       required:
         - data
       type: object
+    CommentDTO:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/CommentUserDTO"
+        content:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        isDeletedAuthor:
+          type: boolean
+        isLiked:
+          type: boolean
+        likesCount:
+          format: int32
+          type: integer
+        parentId:
+          type:
+            - string
+            - "null"
+        poemId:
+          type: string
+        repliesCount:
+          format: int32
+          type: integer
+        replyToUser:
+          $ref: "#/components/schemas/CommentUserDTO"
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - poemId
+        - author
+        - parentId
+        - replyToUser
+        - content
+        - isDeletedAuthor
+        - likesCount
+        - repliesCount
+        - isLiked
+        - createdAt
+        - updatedAt
+      type: object
+    CommentListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CommentListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/CommentDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
+    CommentOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CommentOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/CommentDTO"
+      required:
+        - data
+      type: object
+    CommentUserDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        displayName:
+          type: string
+        id:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+      type: object
     ConfirmedMediaDTO:
       additionalProperties: false
       properties:
@@ -273,6 +444,25 @@ components:
       required:
         - name
       type: object
+    CreateCommentRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateCommentRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content:
+          description: Comment text (1-1000 chars)
+          type: string
+        parentId:
+          description: Optional parent comment or reply UUIDv7
+          type: string
+      required:
+        - content
+      type: object
     CreatePoemRequestBody:
       additionalProperties: false
       properties:
@@ -313,6 +503,44 @@ components:
         - title
         - content
         - language
+      type: object
+    CreateReportRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateReportRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        details:
+          description: Optional extra context (0-500 chars)
+          type: string
+        reason:
+          description: Moderation report reason
+          enum:
+            - spam
+            - harassment
+            - hate_speech
+            - copyright
+            - impersonation
+            - other
+          type: string
+        targetId:
+          description: UUIDv7 target ID
+          type: string
+        targetType:
+          description: Target entity kind
+          enum:
+            - poem
+            - comment
+            - user
+          type: string
+      required:
+        - targetType
+        - targetId
+        - reason
       type: object
     DeleteMeRequestBody:
       additionalProperties: false
@@ -420,6 +648,33 @@ components:
       required:
         - error
       type: object
+    FollowStateDTO:
+      additionalProperties: false
+      properties:
+        followersCount:
+          format: int32
+          type: integer
+        following:
+          type: boolean
+      required:
+        - following
+        - followersCount
+      type: object
+    FollowStateOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/FollowStateOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/FollowStateDTO"
+      required:
+        - data
+      type: object
     ForgotPasswordOutputBody:
       additionalProperties: false
       properties:
@@ -512,6 +767,33 @@ components:
         - name
         - nativeName
         - direction
+      type: object
+    LikeStateDTO:
+      additionalProperties: false
+      properties:
+        liked:
+          type: boolean
+        likesCount:
+          format: int32
+          type: integer
+      required:
+        - liked
+        - likesCount
+      type: object
+    LikeStateOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/LikeStateOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/LikeStateDTO"
+      required:
+        - data
       type: object
     ListLanguagesOutputBody:
       additionalProperties: false
@@ -1126,6 +1408,90 @@ components:
         - ageConfirmed
         - termsAccepted
       type: object
+    ReportDTO:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        details:
+          type: string
+        id:
+          type: string
+        reason:
+          enum:
+            - spam
+            - harassment
+            - hate_speech
+            - copyright
+            - impersonation
+            - other
+          type: string
+        status:
+          enum:
+            - open
+            - resolved
+            - dismissed
+          type: string
+        targetId:
+          type: string
+        targetType:
+          enum:
+            - poem
+            - comment
+            - user
+          type: string
+      required:
+        - id
+        - targetType
+        - targetId
+        - reason
+        - details
+        - status
+        - createdAt
+      type: object
+    ReportOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ReportOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/ReportDTO"
+      required:
+        - data
+      type: object
+    RepostStateDTO:
+      additionalProperties: false
+      properties:
+        reposted:
+          type: boolean
+        repostsCount:
+          format: int32
+          type: integer
+      required:
+        - reposted
+        - repostsCount
+      type: object
+    RepostStateOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RepostStateOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/RepostStateDTO"
+      required:
+        - data
+      type: object
     ResendVerificationDTO:
       additionalProperties: false
       properties:
@@ -1287,6 +1653,22 @@ components:
           description: Updated collection title (1-80 chars)
           type: string
       type: object
+    UpdateCommentRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateCommentRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content:
+          description: Updated comment text (1-1000 chars)
+          type: string
+      required:
+        - content
+      type: object
     UpdateLanguagesRequestBody:
       additionalProperties: false
       properties:
@@ -1387,6 +1769,56 @@ components:
           type: string
       required:
         - username
+      type: object
+    UserSummaryDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        bio:
+          type: string
+        displayName:
+          type: string
+        id:
+          type: string
+        isFollowing:
+          type: boolean
+        primaryLanguage:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - bio
+        - primaryLanguage
+        - isFollowing
+      type: object
+    UserSummaryListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UserSummaryListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/UserSummaryDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
       type: object
     VerifyEmailDTO:
       additionalProperties: false
@@ -1889,6 +2321,157 @@ paths:
       summary: Remove a poem from an owned collection
       tags:
         - Collections
+  /api/v1/comments/{commentId}:
+    delete:
+      operationId: comments-delete
+      parameters:
+        - description: UUIDv7 comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 comment ID
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Delete or anonymize a comment
+      tags:
+        - Comments
+    patch:
+      operationId: comments-update
+      parameters:
+        - description: UUIDv7 comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 comment ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCommentRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Edit an owned comment
+      tags:
+        - Comments
+  /api/v1/comments/{commentId}/like:
+    delete:
+      operationId: comments-unlike
+      parameters:
+        - description: UUIDv7 comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 comment ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Remove a comment like
+      tags:
+        - Comments
+    post:
+      operationId: comments-like
+      parameters:
+        - description: UUIDv7 comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 comment ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Like a comment
+      tags:
+        - Comments
+  /api/v1/comments/{commentId}/replies:
+    get:
+      operationId: comments-list-replies
+      parameters:
+        - description: UUIDv7 parent comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 parent comment ID
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List depth-2 replies for a top-level comment
+      tags:
+        - Comments
   /api/v1/languages:
     get:
       description: Returns active languages ordered by sort_order.
@@ -2187,6 +2770,136 @@ paths:
       summary: Archive a published poem
       tags:
         - Poems
+  /api/v1/poems/{poemId}/comments:
+    get:
+      operationId: poems-list-comments
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List top-level comments on a poem
+      tags:
+        - Comments
+    post:
+      operationId: poems-create-comment
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Create a comment or depth-2 reply on a poem
+      tags:
+        - Comments
+  /api/v1/poems/{poemId}/like:
+    delete:
+      operationId: poems-unlike
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Remove a poem like
+      tags:
+        - Poems
+        - Social
+    post:
+      operationId: poems-like
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Like a published poem
+      tags:
+        - Poems
+        - Social
   /api/v1/poems/{poemId}/publish:
     post:
       operationId: poems-publish
@@ -2214,6 +2927,61 @@ paths:
       summary: Publish a draft or archived poem
       tags:
         - Poems
+  /api/v1/poems/{poemId}/repost:
+    delete:
+      operationId: poems-unrepost
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepostStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Remove a poem repost
+      tags:
+        - Poems
+        - Social
+    post:
+      operationId: poems-repost
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepostStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Repost a published poem
+      tags:
+        - Poems
+        - Social
   /api/v1/poems/{poemId}/unpublish:
     post:
       operationId: poems-unpublish
@@ -2241,6 +3009,31 @@ paths:
       summary: Move a published poem back to draft
       tags:
         - Poems
+  /api/v1/reports:
+    post:
+      operationId: reports-create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Submit a safety report for a user, poem, or comment
+      tags:
+        - Safety
   /api/v1/users/me:
     delete:
       operationId: users-delete-me
@@ -2290,6 +3083,42 @@ paths:
       summary: Partially update authenticated user profile
       tags:
         - Users
+  /api/v1/users/me/blocks:
+    get:
+      operationId: users-list-blocks
+      parameters:
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedUserListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List blocked users
+      tags:
+        - Safety
   /api/v1/users/me/languages:
     put:
       operationId: users-update-languages
@@ -2340,6 +3169,112 @@ paths:
       summary: Update authenticated user's unique handle
       tags:
         - Users
+  /api/v1/users/{userId}/block:
+    delete:
+      operationId: users-unblock
+      parameters:
+        - description: UUIDv7 user ID
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: UUIDv7 user ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Unblock a user
+      tags:
+        - Safety
+    post:
+      operationId: users-block
+      parameters:
+        - description: UUIDv7 user ID
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: UUIDv7 user ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Block a user and sever mutual follows
+      tags:
+        - Safety
+  /api/v1/users/{userId}/follow:
+    delete:
+      operationId: users-unfollow
+      parameters:
+        - description: UUIDv7 user ID
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: UUIDv7 user ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Unfollow a poet
+      tags:
+        - Social
+    post:
+      operationId: users-follow
+      parameters:
+        - description: UUIDv7 user ID
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: UUIDv7 user ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStateOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Follow a poet
+      tags:
+        - Social
   /api/v1/users/{username}:
     get:
       operationId: users-get-profile
@@ -2411,6 +3346,94 @@ paths:
       tags:
         - Users
         - Collections
+  /api/v1/users/{username}/followers:
+    get:
+      operationId: users-list-followers
+      parameters:
+        - description: Target user's handle
+          in: path
+          name: username
+          required: true
+          schema:
+            description: Target user's handle
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummaryListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List a poet's followers
+      tags:
+        - Users
+        - Social
+  /api/v1/users/{username}/following:
+    get:
+      operationId: users-list-following
+      parameters:
+        - description: Target user's handle
+          in: path
+          name: username
+          required: true
+          schema:
+            description: Target user's handle
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummaryListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List poets followed by a user
+      tags:
+        - Users
+        - Social
   /api/v1/users/{username}/poems:
     get:
       operationId: users-list-poems

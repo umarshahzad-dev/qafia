@@ -628,6 +628,16 @@ func (s *Service) ConfirmMedia(ctx context.Context, actorID, mediaID uuid.UUID) 
 	header, err := s.s3.GetObjectRange(ctx, asset.StorageKey, 0, 511)
 	if err != nil {
 		if platform.IsS3NotFound(err) {
+			latest, refreshErr := s.queries.GetMediaAssetByID(ctx, mediaID)
+			if errors.Is(refreshErr, pgx.ErrNoRows) || (refreshErr == nil && (latest.OwnerID != actorID || latest.Status == "deleted")) {
+				return ConfirmedMediaDTO{}, platform.NotFound(platform.CodeNotFound, "Media asset not found.")
+			}
+			if refreshErr != nil {
+				return ConfirmedMediaDTO{}, platform.Internal(fmt.Errorf("re-check media asset %s after S3 404: %w", mediaID, refreshErr))
+			}
+			if latest.Status == "active" {
+				return s.toConfirmedMediaDTO(latest), nil
+			}
 			return ConfirmedMediaDTO{}, platform.ValidationError("One or more fields are invalid.", map[string][]string{
 				"mediaId": {"Uploaded media object was not found in storage."},
 			})

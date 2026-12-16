@@ -261,6 +261,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete or anonymize a comment */
+        delete: operations["comments-delete"];
+        options?: never;
+        head?: never;
+        /** Edit an owned comment */
+        patch: operations["comments-update"];
+        trace?: never;
+    };
+    "/api/v1/comments/{commentId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Like a comment */
+        post: operations["comments-like"];
+        /** Remove a comment like */
+        delete: operations["comments-unlike"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{commentId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List depth-2 replies for a top-level comment */
+        get: operations["comments-list-replies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/languages": {
         parameters: {
             query?: never;
@@ -419,6 +472,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/poems/{poemId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List top-level comments on a poem */
+        get: operations["poems-list-comments"];
+        put?: never;
+        /** Create a comment or depth-2 reply on a poem */
+        post: operations["poems-create-comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Like a published poem */
+        post: operations["poems-like"];
+        /** Remove a poem like */
+        delete: operations["poems-unlike"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/poems/{poemId}/publish": {
         parameters: {
             query?: never;
@@ -431,6 +520,24 @@ export interface paths {
         /** Publish a draft or archived poem */
         post: operations["poems-publish"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/repost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repost a published poem */
+        post: operations["poems-repost"];
+        /** Remove a poem repost */
+        delete: operations["poems-unrepost"];
         options?: never;
         head?: never;
         patch?: never;
@@ -453,6 +560,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a safety report for a user, poem, or comment */
+        post: operations["reports-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -469,6 +593,23 @@ export interface paths {
         head?: never;
         /** Partially update authenticated user profile */
         patch: operations["users-update-profile"];
+        trace?: never;
+    };
+    "/api/v1/users/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List blocked users */
+        get: operations["users-list-blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/me/languages": {
@@ -505,6 +646,42 @@ export interface paths {
         patch: operations["users-update-username"];
         trace?: never;
     };
+    "/api/v1/users/{userId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block a user and sever mutual follows */
+        post: operations["users-block"];
+        /** Unblock a user */
+        delete: operations["users-unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow a poet */
+        post: operations["users-follow"];
+        /** Unfollow a poet */
+        delete: operations["users-unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{username}": {
         parameters: {
             query?: never;
@@ -531,6 +708,40 @@ export interface paths {
         };
         /** List a poet's collections */
         get: operations["users-list-collections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a poet's followers */
+        get: operations["users-list-followers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List poets followed by a user */
+        get: operations["users-list-following"];
         put?: never;
         post?: never;
         delete?: never;
@@ -569,6 +780,36 @@ export interface components {
             readonly $schema?: string;
             /** @description UUIDv7 poem ID to add */
             poemId: string;
+        };
+        BlockStateDTO: {
+            blocked: boolean;
+        };
+        BlockStateOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BlockStateOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["BlockStateDTO"];
+        };
+        BlockedUserDTO: {
+            avatarUrl: string | null;
+            /** Format: date-time */
+            blockedAt: string;
+            displayName: string;
+            id: string;
+            username: string;
+        };
+        BlockedUserListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BlockedUserListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["BlockedUserDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
         };
         ChangePasswordOutputBody: {
             /**
@@ -661,6 +902,49 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["CollectionPoemStatusDTO"];
         };
+        CommentDTO: {
+            author: components["schemas"]["CommentUserDTO"];
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            isDeletedAuthor: boolean;
+            isLiked: boolean;
+            /** Format: int32 */
+            likesCount: number;
+            parentId: string | null;
+            poemId: string;
+            /** Format: int32 */
+            repliesCount: number;
+            replyToUser: components["schemas"]["CommentUserDTO"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CommentListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CommentListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CommentDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+        };
+        CommentOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CommentOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CommentDTO"];
+        };
+        CommentUserDTO: {
+            avatarUrl: string | null;
+            displayName: string;
+            id: string;
+            username: string;
+        };
         ConfirmedMediaDTO: {
             /** Format: date-time */
             confirmedAt: string;
@@ -694,6 +978,18 @@ export interface components {
             /** @description Collection title (1-80 chars) */
             name: string;
         };
+        CreateCommentRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateCommentRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Comment text (1-1000 chars) */
+            content: string;
+            /** @description Optional parent comment or reply UUIDv7 */
+            parentId?: string;
+        };
         CreatePoemRequestBody: {
             /**
              * Format: uri
@@ -713,6 +1009,28 @@ export interface components {
             secondaryLanguages?: string[] | null;
             /** @description Poem title (1-120 chars) */
             title: string;
+        };
+        CreateReportRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateReportRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Optional extra context (0-500 chars) */
+            details?: string;
+            /**
+             * @description Moderation report reason
+             * @enum {string}
+             */
+            reason: "spam" | "harassment" | "hate_speech" | "copyright" | "impersonation" | "other";
+            /** @description UUIDv7 target ID */
+            targetId: string;
+            /**
+             * @description Target entity kind
+             * @enum {string}
+             */
+            targetType: "poem" | "comment" | "user";
         };
         DeleteMeRequestBody: {
             /**
@@ -770,6 +1088,20 @@ export interface components {
             readonly $schema?: string;
             error: components["schemas"]["ErrorDetail"];
         };
+        FollowStateDTO: {
+            /** Format: int32 */
+            followersCount: number;
+            following: boolean;
+        };
+        FollowStateOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/FollowStateOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["FollowStateDTO"];
+        };
         ForgotPasswordOutputBody: {
             /**
              * Format: uri
@@ -823,6 +1155,20 @@ export interface components {
             name: string;
             /** @description Native script language name */
             nativeName: string;
+        };
+        LikeStateDTO: {
+            liked: boolean;
+            /** Format: int32 */
+            likesCount: number;
+        };
+        LikeStateOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LikeStateOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["LikeStateDTO"];
         };
         ListLanguagesOutputBody: {
             /**
@@ -1094,6 +1440,42 @@ export interface components {
             /** @description Unique lowercase handle (3-30 chars) */
             username: string;
         };
+        ReportDTO: {
+            /** Format: date-time */
+            createdAt: string;
+            details: string;
+            id: string;
+            /** @enum {string} */
+            reason: "spam" | "harassment" | "hate_speech" | "copyright" | "impersonation" | "other";
+            /** @enum {string} */
+            status: "open" | "resolved" | "dismissed";
+            targetId: string;
+            /** @enum {string} */
+            targetType: "poem" | "comment" | "user";
+        };
+        ReportOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReportOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ReportDTO"];
+        };
+        RepostStateDTO: {
+            reposted: boolean;
+            /** Format: int32 */
+            repostsCount: number;
+        };
+        RepostStateOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RepostStateOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["RepostStateDTO"];
+        };
         ResendVerificationDTO: {
             alreadyVerified: boolean;
             sent: boolean;
@@ -1175,6 +1557,16 @@ export interface components {
             /** @description Updated collection title (1-80 chars) */
             name?: string;
         };
+        UpdateCommentRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateCommentRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Updated comment text (1-1000 chars) */
+            content: string;
+        };
         UpdateLanguagesRequestBody: {
             /**
              * Format: uri
@@ -1234,6 +1626,25 @@ export interface components {
             readonly $schema?: string;
             /** @description Unique lowercase handle (3-30 chars) */
             username: string;
+        };
+        UserSummaryDTO: {
+            avatarUrl: string | null;
+            bio: string;
+            displayName: string;
+            id: string;
+            isFollowing: boolean;
+            primaryLanguage: string;
+            username: string;
+        };
+        UserSummaryListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UserSummaryListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["UserSummaryDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
         };
         VerifyEmailDTO: {
             verified: boolean;
@@ -1822,6 +2233,173 @@ export interface operations {
             };
         };
     };
+    "comments-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "comments-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCommentRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "comments-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "comments-unlike": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "comments-list-replies": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUIDv7 parent comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "list-languages": {
         parameters: {
             query?: never;
@@ -2181,6 +2759,143 @@ export interface operations {
             };
         };
     };
+    "poems-list-comments": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-create-comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-unlike": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "poems-publish": {
         parameters: {
             query?: never;
@@ -2213,6 +2928,70 @@ export interface operations {
             };
         };
     };
+    "poems-repost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepostStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-unrepost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepostStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "poems-unpublish": {
         parameters: {
             query?: never;
@@ -2232,6 +3011,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PoemOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "reports-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOutputBody"];
                 };
             };
             /** @description Error */
@@ -2297,6 +3109,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrivateUserOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-list-blocks": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedUserListOutputBody"];
                 };
             };
             /** @description Error */
@@ -2376,6 +3222,134 @@ export interface operations {
             };
         };
     };
+    "users-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-unfollow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowStateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "users-get-profile": {
         parameters: {
             query?: never;
@@ -2432,6 +3406,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollectionListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-list-followers": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Target user's handle */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-list-following": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Target user's handle */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryListOutputBody"];
                 };
             };
             /** @description Error */

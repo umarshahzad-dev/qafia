@@ -13,8 +13,12 @@ import (
 
 type Querier interface {
 	AddPoemToCollection(ctx context.Context, arg AddPoemToCollectionParams) (int32, error)
+	AnonymizeComment(ctx context.Context, id uuid.UUID) error
 	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
 	AppendUserSelectedLanguage(ctx context.Context, arg AppendUserSelectedLanguageParams) (uuid.UUID, error)
+	CheckReportableComment(ctx context.Context, id uuid.UUID) (bool, error)
+	CheckReportablePoem(ctx context.Context, id uuid.UUID) (bool, error)
+	CheckReportableUser(ctx context.Context, id uuid.UUID) (bool, error)
 	ClaimStalePendingMediaAssets(ctx context.Context, arg ClaimStalePendingMediaAssetsParams) ([]ClaimStalePendingMediaAssetsRow, error)
 	ConfirmMediaAsset(ctx context.Context, arg ConfirmMediaAssetParams) (MediaAsset, error)
 	ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error
@@ -22,39 +26,62 @@ type Querier interface {
 	CountUserCollections(ctx context.Context, ownerID uuid.UUID) (int32, error)
 	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
 	CreateCollection(ctx context.Context, arg CreateCollectionParams) (Collection, error)
+	CreateComment(ctx context.Context, arg CreateCommentParams) (Comment, error)
 	CreateDefaultNotificationPreferences(ctx context.Context, userID uuid.UUID) error
 	CreateGoogleUser(ctx context.Context, arg CreateGoogleUserParams) (User, error)
 	CreateMediaAsset(ctx context.Context, arg CreateMediaAssetParams) (MediaAsset, error)
 	CreatePoem(ctx context.Context, arg CreatePoemParams) (Poem, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
+	CreateReport(ctx context.Context, arg CreateReportParams) (Report, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DecrementCollectionPoemsCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementCollectionsPoemsCountByIDs(ctx context.Context, ids []uuid.UUID) error
 	DecrementCollectionsPoemsCountForDeletedUser(ctx context.Context, authorID uuid.UUID) error
+	DecrementCommentLikesCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementCommentLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DecrementCommentRepliesCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementFollowersCountForDeletedUser(ctx context.Context, followerID uuid.UUID) error
 	DecrementFollowingCountForDeletedUser(ctx context.Context, followingID uuid.UUID) error
+	DecrementPoemCommentsCount(ctx context.Context, id uuid.UUID) (int32, error)
+	DecrementPoemLikesCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementPoemLikesCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DecrementPoemRepostsCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementPoemRepostsCountForDeletedUser(ctx context.Context, userID uuid.UUID) error
+	DecrementUserFollowersCount(ctx context.Context, id uuid.UUID) (int32, error)
+	DecrementUserFollowingCount(ctx context.Context, id uuid.UUID) (int32, error)
 	DecrementUserPoemsCount(ctx context.Context, id uuid.UUID) error
+	DeleteBlock(ctx context.Context, arg DeleteBlockParams) (int32, error)
 	DeleteCollectionByID(ctx context.Context, id uuid.UUID) error
 	DeleteCollectionPoemsByPoemID(ctx context.Context, poemID uuid.UUID) ([]uuid.UUID, error)
+	DeleteCommentByID(ctx context.Context, id uuid.UUID) error
+	DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) (int32, error)
+	DeleteCommentLikesByCommentID(ctx context.Context, commentID uuid.UUID) error
+	DeleteFollow(ctx context.Context, arg DeleteFollowParams) (int32, error)
 	DeleteMediaAssetsByIDs(ctx context.Context, ids []uuid.UUID) error
 	DeletePoemByID(ctx context.Context, id uuid.UUID) error
 	DeletePoemHashtags(ctx context.Context, poemID uuid.UUID) error
+	DeletePoemLike(ctx context.Context, arg DeletePoemLikeParams) (int32, error)
+	DeleteRepost(ctx context.Context, arg DeleteRepostParams) (int32, error)
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
 	DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
 	DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
 	GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetCollectionByIDForUpdate(ctx context.Context, id uuid.UUID) (Collection, error)
 	GetCollectionDetailHeaderByID(ctx context.Context, arg GetCollectionDetailHeaderByIDParams) (GetCollectionDetailHeaderByIDRow, error)
+	GetCommentDetailByID(ctx context.Context, arg GetCommentDetailByIDParams) (GetCommentDetailByIDRow, error)
+	GetCommentForReplyTargetForUpdate(ctx context.Context, arg GetCommentForReplyTargetForUpdateParams) (GetCommentForReplyTargetForUpdateRow, error)
+	GetCommentPoemID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	GetCommentWithPoemForUpdate(ctx context.Context, arg GetCommentWithPoemForUpdateParams) (GetCommentWithPoemForUpdateRow, error)
 	GetHashtagByNormalizedTag(ctx context.Context, normalizedTag string) (GetHashtagByNormalizedTagRow, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
 	GetMediaAssetByID(ctx context.Context, id uuid.UUID) (MediaAsset, error)
 	GetMediaAssetByIDForUpdate(ctx context.Context, id uuid.UUID) (MediaAsset, error)
+	GetParentCommentForRead(ctx context.Context, arg GetParentCommentForReadParams) (GetParentCommentForReadRow, error)
 	GetPoemByIDForUpdate(ctx context.Context, id uuid.UUID) (Poem, error)
 	GetPoemDetailByID(ctx context.Context, arg GetPoemDetailByIDParams) (GetPoemDetailByIDRow, error)
 	GetPoemForCollectionAdd(ctx context.Context, arg GetPoemForCollectionAddParams) (GetPoemForCollectionAddRow, error)
+	GetPoemForSocialAction(ctx context.Context, arg GetPoemForSocialActionParams) (GetPoemForSocialActionRow, error)
+	GetPoemForSocialRead(ctx context.Context, arg GetPoemForSocialReadParams) (GetPoemForSocialReadRow, error)
 	GetPublicProfileByUsername(ctx context.Context, arg GetPublicProfileByUsernameParams) (GetPublicProfileByUsernameRow, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
@@ -67,24 +94,42 @@ type Querier interface {
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserWithMediaByID(ctx context.Context, id uuid.UUID) (GetUserWithMediaByIDRow, error)
 	IncrementCollectionPoemsCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementCommentLikesCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementCommentRepliesCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementPoemCommentsCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementPoemLikesCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementPoemRepostsCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementUserFollowersCount(ctx context.Context, id uuid.UUID) (int32, error)
+	IncrementUserFollowingCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementUserPoemsCount(ctx context.Context, id uuid.UUID) error
+	InsertBlock(ctx context.Context, arg InsertBlockParams) (int32, error)
+	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int32, error)
+	InsertFollow(ctx context.Context, arg InsertFollowParams) (int32, error)
 	InsertPoemHashtag(ctx context.Context, arg InsertPoemHashtagParams) error
+	InsertPoemLike(ctx context.Context, arg InsertPoemLikeParams) (int32, error)
+	InsertRepost(ctx context.Context, arg InsertRepostParams) (int32, error)
 	IsBlockedBetween(ctx context.Context, arg IsBlockedBetweenParams) (bool, error)
 	LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubParams) (User, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
 	ListActiveMediaStorageKeysByIDs(ctx context.Context, ids []uuid.UUID) ([]ListActiveMediaStorageKeysByIDsRow, error)
+	ListBlockedUsersByBlocker(ctx context.Context, arg ListBlockedUsersByBlockerParams) ([]ListBlockedUsersByBlockerRow, error)
 	ListCollectionPoems(ctx context.Context, arg ListCollectionPoemsParams) ([]ListCollectionPoemsRow, error)
 	ListDeletedMediaAssets(ctx context.Context, limit int32) ([]ListDeletedMediaAssetsRow, error)
+	ListFollowersByUser(ctx context.Context, arg ListFollowersByUserParams) ([]ListFollowersByUserRow, error)
+	ListFollowingByUser(ctx context.Context, arg ListFollowingByUserParams) ([]ListFollowingByUserRow, error)
 	ListHashtagsByPoemID(ctx context.Context, poemID uuid.UUID) ([]ListHashtagsByPoemIDRow, error)
 	ListHashtagsByPoemIDs(ctx context.Context, poemIds []uuid.UUID) ([]ListHashtagsByPoemIDsRow, error)
 	ListMyPoemsByUpdated(ctx context.Context, arg ListMyPoemsByUpdatedParams) ([]ListMyPoemsByUpdatedRow, error)
 	ListMyPublishedPoems(ctx context.Context, arg ListMyPublishedPoemsParams) ([]ListMyPublishedPoemsRow, error)
 	ListPublishedPoemsByAuthor(ctx context.Context, arg ListPublishedPoemsByAuthorParams) ([]ListPublishedPoemsByAuthorRow, error)
+	ListRepliesByParentComment(ctx context.Context, arg ListRepliesByParentCommentParams) ([]ListRepliesByParentCommentRow, error)
+	ListTopLevelCommentsByPoem(ctx context.Context, arg ListTopLevelCommentsByPoemParams) ([]ListTopLevelCommentsByPoemRow, error)
 	ListUserCollections(ctx context.Context, arg ListUserCollectionsParams) ([]Collection, error)
 	ListUserMediaStorageKeys(ctx context.Context, ownerID uuid.UUID) ([]string, error)
 	LockPoemForShare(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	LockUserForCollectionCreate(ctx context.Context, id uuid.UUID) (LockUserForCollectionCreateRow, error)
 	LockUserPoemsForUpdate(ctx context.Context, authorID uuid.UUID) ([]uuid.UUID, error)
+	LockUsersForUpdateByIDs(ctx context.Context, ids []uuid.UUID) ([]LockUsersForUpdateByIDsRow, error)
 	MarkMediaAssetDeleted(ctx context.Context, id uuid.UUID) error
 	MarkPoemAIAnalysisStale(ctx context.Context, poemID uuid.UUID) error
 	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error
@@ -98,6 +143,7 @@ type Querier interface {
 	SetUserAvatarMedia(ctx context.Context, arg SetUserAvatarMediaParams) error
 	SetUserCoverMedia(ctx context.Context, arg SetUserCoverMediaParams) error
 	UpdateCollectionFields(ctx context.Context, arg UpdateCollectionFieldsParams) (Collection, error)
+	UpdateCommentContent(ctx context.Context, arg UpdateCommentContentParams) (Comment, error)
 	UpdatePoemFields(ctx context.Context, arg UpdatePoemFieldsParams) (Poem, error)
 	UpdatePoemStatus(ctx context.Context, arg UpdatePoemStatusParams) (Poem, error)
 	UpdateUserLanguages(ctx context.Context, arg UpdateUserLanguagesParams) (User, error)

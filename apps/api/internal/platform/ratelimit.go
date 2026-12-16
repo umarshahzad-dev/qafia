@@ -57,6 +57,14 @@ var (
 		Window:   time.Hour,
 		FailMode: FailOpen,
 	}
+
+	// RateLimitSocialWrite limits social mutations to 60 requests per 1 minute per user (fail-open).
+	RateLimitSocialWrite = RateLimitRule{
+		Group:    "social_write",
+		Limit:    60,
+		Window:   time.Minute,
+		FailMode: FailOpen,
+	}
 )
 
 var slidingWindowLua = redis.NewScript(`
