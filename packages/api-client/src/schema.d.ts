@@ -191,6 +191,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a new chapbook collection */
+        post: operations["collections-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a chapbook collection and its visible poems */
+        get: operations["collections-get"];
+        put?: never;
+        post?: never;
+        /** Delete an owned collection */
+        delete: operations["collections-delete"];
+        options?: never;
+        head?: never;
+        /** Update an owned collection's name, description, or visibility */
+        patch: operations["collections-update"];
+        trace?: never;
+    };
+    "/api/v1/collections/{collectionId}/poems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a published poem to an owned collection */
+        post: operations["collections-add-poem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collectionId}/poems/{poemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a poem from an owned collection */
+        delete: operations["collections-remove-poem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/languages": {
         parameters: {
             query?: never;
@@ -435,6 +505,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{username}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a poet's collections */
+        get: operations["users-list-collections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{username}/poems": {
         parameters: {
             query?: never;
@@ -456,6 +543,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddPoemToCollectionRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AddPoemToCollectionRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description UUIDv7 poem ID to add */
+            poemId: string;
+        };
         ChangePasswordOutputBody: {
             /**
              * Format: uri
@@ -477,6 +574,76 @@ export interface components {
             /** @description New passphrase (8-128 bytes) */
             newPassword: string;
         };
+        CollectionDTO: {
+            /** Format: date-time */
+            createdAt: string;
+            description: string;
+            id: string;
+            isPublic: boolean;
+            name: string;
+            owner: components["schemas"]["CollectionOwnerDTO"];
+            /** Format: int32 */
+            poemsCount: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CollectionDetailDTO: {
+            collection: components["schemas"]["CollectionDTO"];
+            poems: components["schemas"]["PoemDTO"][] | null;
+        };
+        CollectionDetailOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CollectionDetailOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CollectionDetailDTO"];
+            pagination: components["schemas"]["PaginationDTO"];
+        };
+        CollectionListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CollectionListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CollectionDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+        };
+        CollectionOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CollectionOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CollectionDTO"];
+        };
+        CollectionOwnerDTO: {
+            avatarUrl: string | null;
+            displayName: string;
+            id: string;
+            isFollowing: boolean;
+            primaryLanguage: string;
+            username: string;
+        };
+        CollectionPoemStatusDTO: {
+            collectionId: string;
+            inCollection: boolean;
+            poemId: string;
+            /** Format: int32 */
+            poemsCount: number;
+        };
+        CollectionPoemStatusOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CollectionPoemStatusOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CollectionPoemStatusDTO"];
+        };
         ConfirmedMediaDTO: {
             /** Format: date-time */
             confirmedAt: string;
@@ -495,6 +662,20 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["ConfirmedMediaDTO"];
+        };
+        CreateCollectionRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateCollectionRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Optional chapbook description (0-300 chars) */
+            description?: string;
+            /** @description Whether collection is visible on public profile (default true) */
+            isPublic?: boolean;
+            /** @description Collection title (1-80 chars) */
+            name: string;
         };
         CreatePoemRequestBody: {
             /**
@@ -942,6 +1123,20 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["SessionDTO"];
         };
+        UpdateCollectionRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateCollectionRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Updated description (0-300 chars) */
+            description?: string;
+            /** @description Updated visibility */
+            isPublic?: boolean;
+            /** @description Updated collection title (1-80 chars) */
+            name?: string;
+        };
         UpdateLanguagesRequestBody: {
             /**
              * Format: uri
@@ -1370,6 +1565,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifyEmailOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCollectionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-get": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUIDv7 collection ID */
+                collectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetailOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 collection ID */
+                collectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 collection ID */
+                collectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCollectionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-add-poem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 collection ID */
+                collectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPoemToCollectionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPoemStatusOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "collections-remove-poem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 collection ID */
+                collectionId: string;
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPoemStatusOutputBody"];
                 };
             };
             /** @description Error */
@@ -1923,6 +2324,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicProfileOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-list-collections": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Target user's handle */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionListOutputBody"];
                 };
             };
             /** @description Error */

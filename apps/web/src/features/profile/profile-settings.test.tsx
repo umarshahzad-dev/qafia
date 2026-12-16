@@ -266,6 +266,11 @@ describe("Public Profile (/u/:username)", () => {
 			if (url.endsWith("/api/v1/users/mir_taqi")) {
 				return Promise.resolve(jsonResponse({ data: profile }));
 			}
+			if (url.includes("/api/v1/users/mir_taqi/collections")) {
+				return Promise.resolve(
+					jsonResponse({ data: [], pagination: { hasMore: false } }),
+				);
+			}
 			return Promise.resolve(errorResponse("NOT_FOUND", "Not found", 404));
 		});
 		const client = createApiClient("http://localhost:8080/api/v1", {
@@ -312,7 +317,7 @@ describe("Public Profile (/u/:username)", () => {
 		expect(within(main).getByText("No published poems yet.")).toBeTruthy();
 		fireEvent.click(within(main).getByRole("tab", { name: "Collections" }));
 		expect(
-			within(main).getByText("No chapbooks or collections yet."),
+			await within(main).findByText("No chapbooks or collections yet."),
 		).toBeTruthy();
 	});
 

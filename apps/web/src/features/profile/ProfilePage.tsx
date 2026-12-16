@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
 import { useLanguagesQuery } from "../auth/AuthPrimitives";
+import { ProfileCollectionsTab } from "../collections/ProfileCollectionsTab";
 import { UserAvatar } from "./UserAvatar";
 
 type ProfileTab = "poems" | "collections";
@@ -408,12 +409,10 @@ export function ProfilePage() {
 						aria-labelledby={collectionsTabId}
 						className="p-6"
 					>
-						<p className="text-sm font-medium text-ink">
-							No chapbooks or collections yet.
-						</p>
-						<p className="mt-1 text-xs text-muted">
-							Curated poem chapbooks will appear here when collections launch.
-						</p>
+						<ProfileCollectionsTab
+							username={profile.username}
+							isOwner={isOwner}
+						/>
 					</div>
 				)}
 			</section>
