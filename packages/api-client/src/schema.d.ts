@@ -245,6 +245,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/poems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a draft poem or publish immediately */
+        post: operations["poems-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/detect-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Detect poem script and language deterministically */
+        post: operations["poems-detect-language"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List authenticated author's own poems */
+        get: operations["poems-list-mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get poem details, prosody result, and cached AI analysis */
+        get: operations["poems-get"];
+        put?: never;
+        post?: never;
+        /** Permanently delete an owned poem */
+        delete: operations["poems-delete"];
+        options?: never;
+        head?: never;
+        /** Update an owned poem, recompute prosody, and mark AI analysis stale */
+        patch: operations["poems-update"];
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a published poem */
+        post: operations["poems-archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a draft or archived poem */
+        post: operations["poems-publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a published poem back to draft */
+        post: operations["poems-unpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -314,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{username}/poems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a poet's published poems */
+        get: operations["users-list-poems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -358,6 +496,26 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["ConfirmedMediaDTO"];
         };
+        CreatePoemRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreatePoemRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Poem body preserving line breaks and stanzas (10-15000 chars) */
+            content: string;
+            /** @description Up to 5 topic hashtags (1-30 chars each) */
+            hashtags?: string[] | null;
+            /** @description Primary ISO 639-1 language code (en, ur, tr, bn, ar) */
+            language: string;
+            /** @description When true, publishes immediately (requires verified email) */
+            publish?: boolean;
+            /** @description Up to 2 optional secondary language codes */
+            secondaryLanguages?: string[] | null;
+            /** @description Poem title (1-120 chars) */
+            title: string;
+        };
         DeleteMeRequestBody: {
             /**
              * Format: uri
@@ -369,6 +527,33 @@ export interface components {
             googleIdToken?: string;
             /** @description Current account password (for password accounts) */
             password?: string;
+        };
+        DetectLanguageDTO: {
+            /** Format: double */
+            confidence: number;
+            /** @enum {string} */
+            direction: "ltr" | "rtl";
+            language: string;
+            script: string;
+        };
+        DetectLanguageOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DetectLanguageOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["DetectLanguageDTO"];
+        };
+        DetectLanguageRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DetectLanguageRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Poem or draft text to classify */
+            text: string;
         };
         ErrorDetail: {
             code: string;
@@ -474,6 +659,94 @@ export interface components {
         MessageDTO: {
             message: string;
         };
+        Meter: {
+            caesura?: string;
+            pattern?: string;
+            syllablesPerLine?: number[] | null;
+            system: string;
+        };
+        PaginationDTO: {
+            /** @description Whether additional items exist after this page */
+            hasMore: boolean;
+            /** @description Opaque base64url cursor for fetching the next page */
+            nextCursor?: string;
+        };
+        PoemAIAnalysisDTO: {
+            /** Format: date-time */
+            analyzedAt: string;
+            form: string;
+            insights: string;
+            isStale: boolean;
+            meter: string;
+            rhymeScheme: string;
+            stanzaPattern: string;
+            style: string;
+            themes: string[] | null;
+        };
+        PoemAuthorDTO: {
+            avatarUrl: string | null;
+            displayName: string;
+            id: string;
+            isFollowing: boolean;
+            primaryLanguage: string;
+            username: string;
+        };
+        PoemDTO: {
+            aiAnalysis?: components["schemas"]["PoemAIAnalysisDTO"];
+            author: components["schemas"]["PoemAuthorDTO"];
+            /** Format: int32 */
+            commentsCount: number;
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            hashtags: string[] | null;
+            id: string;
+            isLiked: boolean;
+            isReposted: boolean;
+            language: string;
+            /** Format: int32 */
+            likesCount: number;
+            prosodyResult: components["schemas"]["Result"];
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: int32 */
+            repostsCount: number;
+            secondaryLanguages: string[] | null;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PoemListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+        };
+        PoemOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemDTO"];
+        };
+        PoemWithMetaOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemWithMetaOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemDTO"];
+            meta?: components["schemas"]["PublishMetaDTO"];
+        };
         PresignMediaDTO: {
             /** Format: int64 */
             expiresIn: number;
@@ -574,6 +847,10 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["PublicProfileDTO"];
         };
+        PublishMetaDTO: {
+            /** @description Language code auto-added to selectedLanguages on publish */
+            addedLanguage?: string;
+        };
         RegisterRequestBody: {
             /**
              * Format: uri
@@ -635,6 +912,21 @@ export interface components {
             /** @description 30-minute password reset token */
             token: string;
         };
+        Result: {
+            formHint?: string;
+            isMatla?: boolean;
+            language: string;
+            /** Format: int64 */
+            lineCount: number;
+            meter: components["schemas"]["Meter"];
+            qafiaStems?: string[] | null;
+            radif?: string;
+            redif?: string;
+            rhymeScheme: string;
+            /** Format: int64 */
+            stanzaCount: number;
+            uyakStems?: string[] | null;
+        };
         SessionDTO: {
             accessToken: string;
             /** Format: int64 */
@@ -663,6 +955,24 @@ export interface components {
             primaryLanguage: string;
             /** @description 1-5 active language codes */
             selectedLanguages: string[] | null;
+        };
+        UpdatePoemRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdatePoemRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Updated poem content (10-15000 chars) */
+            content?: string;
+            /** @description Replacement hashtags list (max 5) */
+            hashtags?: string[];
+            /** @description Updated primary language code */
+            language?: string;
+            /** @description Updated secondary language codes (max 2) */
+            secondaryLanguages?: string[];
+            /** @description Updated poem title (1-120 chars) */
+            title?: string;
         };
         UpdateProfileRequestBody: {
             /**
@@ -1167,6 +1477,302 @@ export interface operations {
             };
         };
     };
+    "poems-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePoemRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemWithMetaOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-detect-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DetectLanguageRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectLanguageOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-list-mine": {
+        parameters: {
+            query?: {
+                /** @description Optional filter: draft, published, or archived */
+                status?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePoemRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemWithMetaOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "users-delete-me": {
         parameters: {
             query?: never;
@@ -1317,6 +1923,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicProfileOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "users-list-poems": {
+        parameters: {
+            query?: {
+                /** @description Optional ISO 639-1 language filter */
+                language?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Target user's handle */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemListOutputBody"];
                 };
             };
             /** @description Error */

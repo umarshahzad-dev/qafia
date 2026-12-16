@@ -75,6 +75,47 @@ components:
       required:
         - data
       type: object
+    CreatePoemRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreatePoemRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content:
+          description: Poem body preserving line breaks and stanzas (10-15000 chars)
+          type: string
+        hashtags:
+          description: Up to 5 topic hashtags (1-30 chars each)
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        language:
+          description: Primary ISO 639-1 language code (en, ur, tr, bn, ar)
+          type: string
+        publish:
+          description: When true, publishes immediately (requires verified email)
+          type: boolean
+        secondaryLanguages:
+          description: Up to 2 optional secondary language codes
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        title:
+          description: Poem title (1-120 chars)
+          type: string
+      required:
+        - title
+        - content
+        - language
+      type: object
     DeleteMeRequestBody:
       additionalProperties: false
       properties:
@@ -91,6 +132,58 @@ components:
         password:
           description: Current account password (for password accounts)
           type: string
+      type: object
+    DetectLanguageDTO:
+      additionalProperties: false
+      properties:
+        confidence:
+          format: double
+          type: number
+        direction:
+          enum:
+            - ltr
+            - rtl
+          type: string
+        language:
+          type: string
+        script:
+          type: string
+      required:
+        - language
+        - confidence
+        - script
+        - direction
+      type: object
+    DetectLanguageOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/DetectLanguageOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/DetectLanguageDTO"
+      required:
+        - data
+      type: object
+    DetectLanguageRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/DetectLanguageRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        text:
+          description: Poem or draft text to classify
+          type: string
+      required:
+        - text
       type: object
     ErrorDetail:
       additionalProperties: false
@@ -283,6 +376,231 @@ components:
           type: string
       required:
         - message
+      type: object
+    Meter:
+      additionalProperties: false
+      properties:
+        caesura:
+          type: string
+        pattern:
+          type: string
+        syllablesPerLine:
+          items:
+            format: int64
+            type: integer
+          type:
+            - array
+            - "null"
+        system:
+          type: string
+      required:
+        - system
+      type: object
+    PaginationDTO:
+      additionalProperties: false
+      properties:
+        hasMore:
+          description: Whether additional items exist after this page
+          type: boolean
+        nextCursor:
+          description: Opaque base64url cursor for fetching the next page
+          type: string
+      required:
+        - hasMore
+      type: object
+    PoemAIAnalysisDTO:
+      additionalProperties: false
+      properties:
+        analyzedAt:
+          format: date-time
+          type: string
+        form:
+          type: string
+        insights:
+          type: string
+        isStale:
+          type: boolean
+        meter:
+          type: string
+        rhymeScheme:
+          type: string
+        stanzaPattern:
+          type: string
+        style:
+          type: string
+        themes:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - form
+        - style
+        - themes
+        - rhymeScheme
+        - meter
+        - stanzaPattern
+        - insights
+        - isStale
+        - analyzedAt
+      type: object
+    PoemAuthorDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        displayName:
+          type: string
+        id:
+          type: string
+        isFollowing:
+          type: boolean
+        primaryLanguage:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - primaryLanguage
+        - isFollowing
+      type: object
+    PoemDTO:
+      additionalProperties: false
+      properties:
+        aiAnalysis:
+          $ref: "#/components/schemas/PoemAIAnalysisDTO"
+        author:
+          $ref: "#/components/schemas/PoemAuthorDTO"
+        commentsCount:
+          format: int32
+          type: integer
+        content:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        hashtags:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        id:
+          type: string
+        isLiked:
+          type: boolean
+        isReposted:
+          type: boolean
+        language:
+          type: string
+        likesCount:
+          format: int32
+          type: integer
+        prosodyResult:
+          $ref: "#/components/schemas/Result"
+        publishedAt:
+          format: date-time
+          type:
+            - string
+            - "null"
+        repostsCount:
+          format: int32
+          type: integer
+        secondaryLanguages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        status:
+          enum:
+            - draft
+            - published
+            - archived
+          type: string
+        title:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - author
+        - title
+        - content
+        - language
+        - secondaryLanguages
+        - hashtags
+        - status
+        - prosodyResult
+        - likesCount
+        - commentsCount
+        - repostsCount
+        - isLiked
+        - isReposted
+        - publishedAt
+        - createdAt
+        - updatedAt
+      type: object
+    PoemListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PoemListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/PoemDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
+    PoemOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PoemOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PoemDTO"
+      required:
+        - data
+      type: object
+    PoemWithMetaOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PoemWithMetaOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PoemDTO"
+        meta:
+          $ref: "#/components/schemas/PublishMetaDTO"
+      required:
+        - data
       type: object
     PresignMediaDTO:
       additionalProperties: false
@@ -521,6 +839,13 @@ components:
       required:
         - data
       type: object
+    PublishMetaDTO:
+      additionalProperties: false
+      properties:
+        addedLanguage:
+          description: Language code auto-added to selectedLanguages on publish
+          type: string
+      type: object
     RegisterRequestBody:
       additionalProperties: false
       properties:
@@ -638,6 +963,48 @@ components:
         - token
         - newPassword
       type: object
+    Result:
+      additionalProperties: false
+      properties:
+        formHint:
+          type: string
+        isMatla:
+          type: boolean
+        language:
+          type: string
+        lineCount:
+          format: int64
+          type: integer
+        meter:
+          $ref: "#/components/schemas/Meter"
+        qafiaStems:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        radif:
+          type: string
+        redif:
+          type: string
+        rhymeScheme:
+          type: string
+        stanzaCount:
+          format: int64
+          type: integer
+        uyakStems:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - language
+        - lineCount
+        - stanzaCount
+        - rhymeScheme
+        - meter
+      type: object
     SessionDTO:
       additionalProperties: false
       properties:
@@ -694,6 +1061,36 @@ components:
       required:
         - primaryLanguage
         - selectedLanguages
+      type: object
+    UpdatePoemRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdatePoemRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        content:
+          description: Updated poem content (10-15000 chars)
+          type: string
+        hashtags:
+          description: Replacement hashtags list (max 5)
+          items:
+            type: string
+          type: array
+        language:
+          description: Updated primary language code
+          type: string
+        secondaryLanguages:
+          description: Updated secondary language codes (max 2)
+          items:
+            type: string
+          type: array
+        title:
+          description: Updated poem title (1-120 chars)
+          type: string
       type: object
     UpdateProfileRequestBody:
       additionalProperties: false
@@ -1123,6 +1520,261 @@ paths:
       summary: Verify uploaded media magic bytes and activate profile media
       tags:
         - Media
+  /api/v1/poems:
+    post:
+      operationId: poems-create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePoemRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemWithMetaOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Create a draft poem or publish immediately
+      tags:
+        - Poems
+  /api/v1/poems/detect-language:
+    post:
+      operationId: poems-detect-language
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectLanguageRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectLanguageOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Detect poem script and language deterministically
+      tags:
+        - Poems
+  /api/v1/poems/mine:
+    get:
+      operationId: poems-list-mine
+      parameters:
+        - description: "Optional filter: draft, published, or archived"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Optional filter: draft, published, or archived"
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List authenticated author's own poems
+      tags:
+        - Poems
+  /api/v1/poems/{poemId}:
+    delete:
+      operationId: poems-delete
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Permanently delete an owned poem
+      tags:
+        - Poems
+    get:
+      operationId: poems-get
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get poem details, prosody result, and cached AI analysis
+      tags:
+        - Poems
+    patch:
+      operationId: poems-update
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePoemRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Update an owned poem, recompute prosody, and mark AI analysis stale
+      tags:
+        - Poems
+  /api/v1/poems/{poemId}/archive:
+    post:
+      operationId: poems-archive
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Archive a published poem
+      tags:
+        - Poems
+  /api/v1/poems/{poemId}/publish:
+    post:
+      operationId: poems-publish
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemWithMetaOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Publish a draft or archived poem
+      tags:
+        - Poems
+  /api/v1/poems/{poemId}/unpublish:
+    post:
+      operationId: poems-unpublish
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Move a published poem back to draft
+      tags:
+        - Poems
   /api/v1/users/me:
     delete:
       operationId: users-delete-me
@@ -1249,3 +1901,54 @@ paths:
       summary: Get public poet profile by username
       tags:
         - Users
+  /api/v1/users/{username}/poems:
+    get:
+      operationId: users-list-poems
+      parameters:
+        - description: Target user's handle
+          in: path
+          name: username
+          required: true
+          schema:
+            description: Target user's handle
+            type: string
+        - description: Optional ISO 639-1 language filter
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language filter
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List a poet's published poems
+      tags:
+        - Users
+        - Poems
