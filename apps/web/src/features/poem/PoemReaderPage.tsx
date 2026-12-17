@@ -20,6 +20,15 @@ import {
 import { FormAlert } from "../auth/AuthPrimitives";
 import { clearDraftBackup } from "../editor/draftStorage";
 import { UserAvatar } from "../profile/UserAvatar";
+import { CommentsSection } from "../social/CommentsSection";
+import { FollowButton } from "../social/FollowButton";
+import { PoemEngagementBar } from "../social/PoemEngagementBar";
+import { ReportModal } from "../social/ReportModal";
+import {
+	SocialGateNotice,
+	type SocialGateReason,
+	checkVerifiedActionGate,
+} from "../social/socialUtils";
 import { ProsodyPanel } from "./ProsodyPanel";
 import { ShareCardModal } from "./ShareCardModal";
 
@@ -126,6 +135,8 @@ export function PoemReaderPage() {
 
 	const [showShareModal, setShowShareModal] = useState(false);
 	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [showReportModal, setShowReportModal] = useState(false);
+	const [reportGate, setReportGate] = useState<SocialGateReason | null>(null);
 	const [mutating, setMutating] = useState<
 		"publish" | "unpublish" | "archive" | "delete" | null
 	>(null);
@@ -418,6 +429,14 @@ export function PoemReaderPage() {
 					</Link>
 
 					<div className="flex flex-wrap items-center gap-2">
+						{!isOwner && (
+							<FollowButton
+								userId={poem.author.id}
+								username={poem.author.username}
+								isFollowing={poem.author.isFollowing}
+								compact
+							/>
+						)}
 						{poem.status !== "published" && (
 							<span className="rounded-full border border-warning/40 bg-subtle px-2.5 py-0.5 text-xs font-medium capitalize text-warning">
 								{poem.status}
@@ -474,70 +493,104 @@ export function PoemReaderPage() {
 					</ul>
 				)}
 
-				<div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-					<div className="flex flex-wrap items-center gap-2">
-						{poem.status === "published" && (
-							<button
-								type="button"
-								onClick={() => setShowShareModal(true)}
-								className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
-							>
-								Share Card
-							</button>
+				<div className="mt-6 space-y-3 border-t border-hairline pt-4">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="flex flex-wrap items-center gap-2">
+							{poem.status === "published" && (
+								<>
+									<PoemEngagementBar poem={poem} />
+									<button
+										type="button"
+										onClick={() => setShowShareModal(true)}
+										className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+									>
+										Share Card
+									</button>
+									{!isOwner && (
+										<button
+											type="button"
+											onClick={() => {
+												const gate = checkVerifiedActionGate(
+													status,
+													user,
+													false,
+												);
+												if (gate) {
+													setReportGate(gate);
+													return;
+												}
+												setReportGate(null);
+												setShowReportModal(true);
+											}}
+											className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+										>
+											Report
+										</button>
+									)}
+								</>
+							)}
+						</div>
+
+						{isOwner && (
+							<div className="flex flex-wrap items-center gap-2">
+								<Link
+									to={`/write/${poem.id}`}
+									className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
+								>
+									Edit
+								</Link>
+
+								{poem.status !== "published" ? (
+									<button
+										type="button"
+										disabled={!isVerified || mutating !== null}
+										onClick={() => void handleLifecycle("publish")}
+										className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-surface transition-opacity hover:opacity-90 disabled:opacity-50"
+									>
+										{mutating === "publish" ? "Publishing..." : "Publish"}
+									</button>
+								) : (
+									<>
+										<button
+											type="button"
+											disabled={mutating !== null}
+											onClick={() => void handleLifecycle("unpublish")}
+											className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-accent disabled:opacity-50"
+										>
+											{mutating === "unpublish" ? "Updating..." : "Unpublish"}
+										</button>
+										<button
+											type="button"
+											disabled={mutating !== null}
+											onClick={() => void handleLifecycle("archive")}
+											className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-accent disabled:opacity-50"
+										>
+											{mutating === "archive" ? "Archiving..." : "Archive"}
+										</button>
+									</>
+								)}
+
+								<button
+									type="button"
+									disabled={mutating !== null}
+									onClick={() => {
+										setActionError(null);
+										setShowDeleteModal(true);
+									}}
+									className="inline-flex min-h-11 items-center rounded-lg border border-danger/30 bg-surface px-3.5 py-2 text-sm font-medium text-danger transition-colors hover:border-danger disabled:opacity-50"
+								>
+									Delete
+								</button>
+							</div>
 						)}
 					</div>
 
-					{isOwner && (
-						<div className="flex flex-wrap items-center gap-2">
-							<Link
-								to={`/write/${poem.id}`}
-								className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
-							>
-								Edit
-							</Link>
-
-							{poem.status !== "published" ? (
-								<button
-									type="button"
-									disabled={!isVerified || mutating !== null}
-									onClick={() => void handleLifecycle("publish")}
-									className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-surface transition-opacity hover:opacity-90 disabled:opacity-50"
-								>
-									{mutating === "publish" ? "Publishing..." : "Publish"}
-								</button>
-							) : (
-								<>
-									<button
-										type="button"
-										disabled={mutating !== null}
-										onClick={() => void handleLifecycle("unpublish")}
-										className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-accent disabled:opacity-50"
-									>
-										{mutating === "unpublish" ? "Updating..." : "Unpublish"}
-									</button>
-									<button
-										type="button"
-										disabled={mutating !== null}
-										onClick={() => void handleLifecycle("archive")}
-										className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-accent disabled:opacity-50"
-									>
-										{mutating === "archive" ? "Archiving..." : "Archive"}
-									</button>
-								</>
-							)}
-
-							<button
-								type="button"
-								disabled={mutating !== null}
-								onClick={() => {
-									setActionError(null);
-									setShowDeleteModal(true);
-								}}
-								className="inline-flex min-h-11 items-center rounded-lg border border-danger/30 bg-surface px-3.5 py-2 text-sm font-medium text-danger transition-colors hover:border-danger disabled:opacity-50"
-							>
-								Delete
-							</button>
-						</div>
+					{reportGate && (
+						<SocialGateNotice
+							reason={reportGate}
+							actionLabel="report this poem"
+							onDismiss={() => setReportGate(null)}
+						/>
 					)}
 				</div>
 
@@ -552,8 +605,25 @@ export function PoemReaderPage() {
 
 			<ProsodyPanel prosody={poem.prosodyResult} />
 
+			{poem.status === "published" && (
+				<CommentsSection
+					poemId={poem.id}
+					poemAuthorId={poem.author.id}
+					commentsCount={poem.commentsCount}
+				/>
+			)}
+
 			{showShareModal && poem.status === "published" && (
 				<ShareCardModal poem={poem} onClose={() => setShowShareModal(false)} />
+			)}
+
+			{!isOwner && showReportModal && (
+				<ReportModal
+					targetType="poem"
+					targetId={poem.id}
+					targetLabel={poem.title}
+					onClose={() => setShowReportModal(false)}
+				/>
 			)}
 
 			{isOwner && showDeleteModal && (

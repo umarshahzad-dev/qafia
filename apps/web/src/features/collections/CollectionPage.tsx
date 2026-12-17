@@ -18,6 +18,7 @@ import {
 import { FormAlert } from "../auth/AuthPrimitives";
 import { ShareCardModal } from "../poem/ShareCardModal";
 import { UserAvatar } from "../profile/UserAvatar";
+import { PoemEngagementBar } from "../social/PoemEngagementBar";
 import {
 	AddPoemModal,
 	DeleteCollectionModal,
@@ -179,6 +180,12 @@ function CollectionPoemCard({
 						</li>
 					))}
 				</ul>
+			)}
+
+			{poem.status === "published" && (
+				<div className="mt-4 border-t border-hairline pt-3">
+					<PoemEngagementBar poem={poem} compact />
+				</div>
 			)}
 		</article>
 	);

@@ -18,6 +18,7 @@ import {
 } from "../../shared/poetry";
 import { useLanguagesQuery } from "../auth/AuthPrimitives";
 import { ShareCardModal } from "../poem/ShareCardModal";
+import { PoemEngagementBar } from "../social/PoemEngagementBar";
 
 interface UserPoemsPageData {
 	data: Poem[];
@@ -277,22 +278,27 @@ export function ProfilePoemsTab({ username, isOwner }: ProfilePoemsTabProps) {
 											</ul>
 										)}
 
-										<div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
-											<Link
-												to={`/p/${poem.id}`}
-												className="inline-flex min-h-11 items-center text-xs font-medium text-accent hover:underline"
-											>
-												{excerpt.truncated ? "Read full poem" : "Open poem"}
-											</Link>
+										<div className="mt-4 space-y-3 border-t border-hairline pt-3">
 											{poem.status === "published" && (
-												<button
-													type="button"
-													onClick={() => setSharePoem(poem)}
-													className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent"
-												>
-													Share Card
-												</button>
+												<PoemEngagementBar poem={poem} compact />
 											)}
+											<div className="flex flex-wrap items-center justify-between gap-2">
+												<Link
+													to={`/p/${poem.id}`}
+													className="inline-flex min-h-11 items-center text-xs font-medium text-accent hover:underline"
+												>
+													{excerpt.truncated ? "Read full poem" : "Open poem"}
+												</Link>
+												{poem.status === "published" && (
+													<button
+														type="button"
+														onClick={() => setSharePoem(poem)}
+														className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+													>
+														Share Card
+													</button>
+												)}
+											</div>
 										</div>
 									</article>
 								</li>
