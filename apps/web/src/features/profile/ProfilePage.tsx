@@ -10,8 +10,20 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/auth";
 import { useApiClient } from "../../app/providers";
 import { poemDirection } from "../../shared/poetry";
-import { useLanguagesQuery } from "../auth/AuthPrimitives";
+import { FormAlert, useLanguagesQuery } from "../auth/AuthPrimitives";
 import { ProfileCollectionsTab } from "../collections/ProfileCollectionsTab";
+import { BlockUserModal } from "../social/BlockUserModal";
+import { FollowButton } from "../social/FollowButton";
+import {
+	FollowListModal,
+	type FollowListMode,
+} from "../social/FollowListModal";
+import { ReportModal } from "../social/ReportModal";
+import {
+	SocialGateNotice,
+	type SocialGateReason,
+	checkVerifiedActionGate,
+} from "../social/socialUtils";
 import { ProfilePoemsTab } from "./ProfilePoemsTab";
 import { UserAvatar } from "./UserAvatar";
 
@@ -42,7 +54,30 @@ export function ProfilePage() {
 	const { status, user } = useAuth();
 	const { data: languages } = useLanguagesQuery();
 	const [activeTab, setActiveTab] = useState<ProfileTab>("poems");
+	const [followListMode, setFollowListMode] = useState<FollowListMode | null>(
+		null,
+	);
+	const [showBlockModal, setShowBlockModal] = useState(false);
+	const [showReportModal, setShowReportModal] = useState(false);
+	const [safetyGate, setSafetyGate] = useState<{
+		reason: SocialGateReason;
+		actionLabel: string;
+	} | null>(null);
+	const [blockedTarget, setBlockedTarget] = useState<{
+		username: string;
+		displayName: string;
+	} | null>(null);
+	const [trackedUsername, setTrackedUsername] = useState(normalizedUsername);
 	const tabsId = useId();
+
+	if (trackedUsername !== normalizedUsername) {
+		setTrackedUsername(normalizedUsername);
+		setFollowListMode(null);
+		setShowBlockModal(false);
+		setShowReportModal(false);
+		setSafetyGate(null);
+		setBlockedTarget(null);
+	}
 
 	const languagesByCode = useMemo(() => {
 		const map = new Map<string, Language>();
@@ -87,6 +122,42 @@ export function ProfilePage() {
 			return result.data.data;
 		},
 	});
+
+	if (blockedTarget) {
+		return (
+			<section className="space-y-4 rounded-xl border border-hairline bg-surface p-6 sm:p-8">
+				<h1 className="font-display text-2xl font-semibold text-ink">
+					Account blocked
+				</h1>
+				<FormAlert variant="success">
+					You blocked {blockedTarget.displayName} (@{blockedTarget.username}).
+					Their profile, poems, chapbooks, and comments are now hidden from you.
+				</FormAlert>
+				<div className="flex flex-wrap gap-2">
+					<Link
+						to="/settings?tab=blocked"
+						className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
+					>
+						Manage Blocked Users
+					</Link>
+					<Link
+						to="/"
+						className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-surface transition-opacity hover:opacity-90"
+					>
+						Back to Home
+					</Link>
+				</div>
+				{showBlockModal && profile && (
+					<BlockUserModal
+						userId={profile.id}
+						username={profile.username}
+						displayName={profile.displayName}
+						onClose={() => setShowBlockModal(false)}
+					/>
+				)}
+			</section>
+		);
+	}
 
 	if (!normalizedUsername) {
 		return (
@@ -235,11 +306,61 @@ export function ProfilePage() {
 								Edit profile
 							</Link>
 						) : (
-							<p className="rounded-lg border border-hairline bg-subtle px-3 py-2 text-xs text-muted">
-								Follow &amp; safety actions arrive in an upcoming update.
-							</p>
+							<div className="flex flex-wrap items-start gap-2">
+								<FollowButton
+									userId={profile.id}
+									username={profile.username}
+									isFollowing={profile.isFollowing}
+								/>
+								<button
+									type="button"
+									onClick={() => {
+										const gate = checkVerifiedActionGate(status, user, true);
+										if (gate) {
+											setSafetyGate({
+												reason: gate,
+												actionLabel: `block @${profile.username}`,
+											});
+											return;
+										}
+										setSafetyGate(null);
+										setShowBlockModal(true);
+									}}
+									className="inline-flex min-h-11 items-center rounded-lg border border-danger/30 bg-surface px-3.5 py-2 text-sm font-medium text-danger transition-colors hover:border-danger"
+								>
+									Block
+								</button>
+								<button
+									type="button"
+									onClick={() => {
+										const gate = checkVerifiedActionGate(status, user, false);
+										if (gate) {
+											setSafetyGate({
+												reason: gate,
+												actionLabel: `report @${profile.username}`,
+											});
+											return;
+										}
+										setSafetyGate(null);
+										setShowReportModal(true);
+									}}
+									className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+								>
+									Report
+								</button>
+							</div>
 						)}
 					</div>
+
+					{safetyGate && (
+						<div className="mt-4">
+							<SocialGateNotice
+								reason={safetyGate.reason}
+								actionLabel={safetyGate.actionLabel}
+								onDismiss={() => setSafetyGate(null)}
+							/>
+						</div>
+					)}
 
 					<header className="mt-4">
 						<h1 className="bidi-plaintext font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
@@ -272,15 +393,33 @@ export function ProfilePage() {
 							<dd className="font-semibold text-ink">{profile.poemsCount}</dd>
 						</div>
 						<div className="flex items-baseline gap-1.5">
-							<dt className="text-xs text-muted">Followers</dt>
-							<dd className="font-semibold text-ink">
-								{profile.followersCount}
+							<dt className="sr-only">Followers</dt>
+							<dd>
+								<button
+									type="button"
+									onClick={() => setFollowListMode("followers")}
+									className="inline-flex min-h-11 items-baseline gap-1.5 rounded-lg px-2 py-1 text-left transition-colors hover:bg-subtle hover:text-accent"
+								>
+									<span className="font-semibold tabular-nums text-ink">
+										{profile.followersCount}
+									</span>
+									<span className="text-xs text-muted">Followers</span>
+								</button>
 							</dd>
 						</div>
 						<div className="flex items-baseline gap-1.5">
-							<dt className="text-xs text-muted">Following</dt>
-							<dd className="font-semibold text-ink">
-								{profile.followingCount}
+							<dt className="sr-only">Following</dt>
+							<dd>
+								<button
+									type="button"
+									onClick={() => setFollowListMode("following")}
+									className="inline-flex min-h-11 items-baseline gap-1.5 rounded-lg px-2 py-1 text-left transition-colors hover:bg-subtle hover:text-accent"
+								>
+									<span className="font-semibold tabular-nums text-ink">
+										{profile.followingCount}
+									</span>
+									<span className="text-xs text-muted">Following</span>
+								</button>
 							</dd>
 						</div>
 					</dl>
@@ -406,6 +545,40 @@ export function ProfilePage() {
 					</div>
 				)}
 			</section>
+
+			{followListMode && (
+				<FollowListModal
+					username={profile.username}
+					displayName={profile.displayName}
+					mode={followListMode}
+					onClose={() => setFollowListMode(null)}
+				/>
+			)}
+
+			{!isOwner && showBlockModal && (
+				<BlockUserModal
+					userId={profile.id}
+					username={profile.username}
+					displayName={profile.displayName}
+					onBlocked={() => {
+						setShowBlockModal(false);
+						setBlockedTarget({
+							username: profile.username,
+							displayName: profile.displayName,
+						});
+					}}
+					onClose={() => setShowBlockModal(false)}
+				/>
+			)}
+
+			{!isOwner && showReportModal && (
+				<ReportModal
+					targetType="user"
+					targetId={profile.id}
+					targetLabel={`@${profile.username}`}
+					onClose={() => setShowReportModal(false)}
+				/>
+			)}
 		</div>
 	);
 }

@@ -361,7 +361,11 @@ describe("Public Profile (/u/:username)", () => {
 		expect(
 			within(main).queryByRole("link", { name: "Edit profile" }),
 		).toBeNull();
-		expect(within(main).queryByRole("button", { name: "Follow" })).toBeNull();
+		expect(
+			within(main).getByRole("button", { name: "Follow @mir_taqi" }),
+		).toBeTruthy();
+		expect(within(main).getByRole("button", { name: "Block" })).toBeTruthy();
+		expect(within(main).getByRole("button", { name: "Report" })).toBeTruthy();
 	});
 
 	it("renders 404 Poet not found state and Back to Home link", async () => {
