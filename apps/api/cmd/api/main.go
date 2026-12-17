@@ -20,6 +20,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	apidb "github.com/umarshahzad-dev/qafia/apps/api/db"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/ai"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/discovery"
@@ -121,6 +122,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 	socialSvc := social.NewService(pool, queries, cfg.S3PublicBaseURL, logger)
 	socialSvc.WithEmitter(notifSvc)
 	discoverySvc := discovery.NewService(queries, redisClient, cfg.S3PublicBaseURL, logger)
+	aiSvc := ai.NewService(pool, queries, redisClient, enqueuer, cfg.GeminiModel, logger)
 
 	router := platform.NewRouter(platform.Dependencies{
 		Config:      cfg,
@@ -137,6 +139,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 			social.RegisterRoutes(v1, socialSvc, authSvc, rateLimiter)
 			discovery.RegisterRoutes(v1, discoverySvc, authSvc, rateLimiter)
 			notifications.RegisterRoutes(v1, notifSvc, authSvc, rateLimiter)
+			ai.RegisterRoutes(v1, aiSvc, authSvc, rateLimiter)
 		},
 		RegisterRawV1: func(r chi.Router) {
 			notifications.RegisterRawRoutes(r, sseBroker)
@@ -190,6 +193,7 @@ func exportOpenAPI(outPath string) error {
 		social.RegisterRoutes(v1, nil, nil, nil)
 		discovery.RegisterRoutes(v1, nil, nil, nil)
 		notifications.RegisterRoutes(v1, nil, nil, nil)
+		ai.RegisterRoutes(v1, nil, nil, nil)
 	})
 	if err != nil {
 		return fmt.Errorf("generate openapi yaml: %w", err)

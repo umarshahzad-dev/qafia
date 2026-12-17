@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/v1/ai/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue async Gemini poetry draft generation */
+        post: operations["ai-generate-draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent AI jobs and daily quota summary for the authenticated user */
+        get: operations["ai-list-jobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Poll status and validated result of an owned AI job */
+        get: operations["ai-get-job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -607,6 +658,23 @@ export interface paths {
         head?: never;
         /** Update an owned poem, recompute prosody, and mark AI analysis stale */
         patch: operations["poems-update"];
+        trace?: never;
+    };
+    "/api/v1/poems/{poemId}/ai-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return cached literary analysis or queue async Gemini analysis */
+        post: operations["poems-request-ai-analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/poems/{poemId}/archive": {
@@ -1333,6 +1401,32 @@ export interface components {
             /** @description Account email address */
             email: string;
         };
+        GenerateRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/GenerateRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Active ISO 639-1 language code (en, ur, tr, bn, ar) */
+            language: string;
+            /**
+             * @description Target poem length (short, medium, or long; defaults to medium)
+             * @enum {string}
+             */
+            length?: "short" | "medium" | "long";
+            /** @description Optional emotional tone (up to 60 chars) */
+            mood?: string;
+            /** @description Optional poetic form or style (up to 60 chars) */
+            style?: string;
+            /** @description Topic or prompt for the poem draft (3-300 chars) */
+            topic: string;
+        };
+        GeneratedDraftDTO: {
+            content: string;
+            language: string;
+            title: string;
+        };
         GoogleAuthRequestBody: {
             /**
              * Format: uri
@@ -1354,6 +1448,31 @@ export interface components {
             termsAccepted?: boolean;
             /** @description Unique lowercase handle (3-30 chars, required for first-time signup) */
             username?: string;
+        };
+        JobDTO: {
+            analysis?: components["schemas"]["PoemAIAnalysisDTO"];
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            draft?: components["schemas"]["GeneratedDraftDTO"];
+            errorCode?: string;
+            errorMessage?: string;
+            id: string;
+            /** @enum {string} */
+            jobType: "analysis" | "generate";
+            poemId?: string;
+            /** @enum {string} */
+            status: "queued" | "processing" | "completed" | "failed";
+        };
+        JobOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/JobOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["JobDTO"];
         };
         LanguageDTO: {
             /** @description ISO 639-1 language code */
@@ -1381,6 +1500,17 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["LikeStateDTO"];
+        };
+        ListAIJobsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListAIJobsOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["JobDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+            quota: components["schemas"]["QuotaSummaryDTO"];
         };
         ListLanguagesOutputBody: {
             /**
@@ -1522,6 +1652,20 @@ export interface components {
             stanzaPattern: string;
             style: string;
             themes: string[] | null;
+        };
+        PoemAnalysisOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemAnalysisOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemAnalysisResponseDTO"];
+        };
+        PoemAnalysisResponseDTO: {
+            analysis?: components["schemas"]["PoemAIAnalysisDTO"];
+            cached: boolean;
+            job?: components["schemas"]["JobDTO"];
         };
         PoemAuthorDTO: {
             avatarUrl: string | null;
@@ -1721,6 +1865,20 @@ export interface components {
         PublishMetaDTO: {
             /** @description Language code auto-added to selectedLanguages on publish */
             addedLanguage?: string;
+        };
+        QuotaSummaryDTO: {
+            analysis: components["schemas"]["QuotaWindowDTO"];
+            generate: components["schemas"]["QuotaWindowDTO"];
+        };
+        QuotaWindowDTO: {
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            remaining: number;
+            /** Format: date-time */
+            resetsAt: string;
+            /** Format: int64 */
+            used: number;
         };
         RegisterRequestBody: {
             /**
@@ -2077,6 +2235,105 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "ai-generate-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ai-list-jobs": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAIJobsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ai-get-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 AI job ID */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "auth-change-password": {
         parameters: {
             query?: never;
@@ -3455,6 +3712,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "poems-request-ai-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cached literary analysis returned immediately (0 quota consumed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemAnalysisOutputBody"];
+                };
+            };
+            /** @description Async Gemini literary analysis job queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemAnalysisOutputBody"];
                 };
             };
         };

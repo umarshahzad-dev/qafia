@@ -46,6 +46,19 @@ export type MarkAllNotificationsRead =
 export type NotificationPreferences =
 	components["schemas"]["NotificationPreferencesDTO"];
 export type SSETicket = components["schemas"]["SSETicketDTO"];
+export type AIAnalysis = components["schemas"]["PoemAIAnalysisDTO"];
+export type PoemAnalysisResponse =
+	components["schemas"]["PoemAnalysisResponseDTO"];
+export type AIGeneratedDraft = components["schemas"]["GeneratedDraftDTO"];
+export type AIJob = components["schemas"]["JobDTO"];
+export type AIQuotaWindow = components["schemas"]["QuotaWindowDTO"];
+export type AIQuotaSummary = components["schemas"]["QuotaSummaryDTO"];
+export interface AIJobCompletedEvent {
+	jobId: string;
+	jobType: "analysis" | "generate";
+	status: "completed" | "failed";
+	poemId?: string;
+}
 export type Pagination = components["schemas"]["PaginationDTO"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 export type ApiErrorEnvelope = components["schemas"]["ErrorResponse"];

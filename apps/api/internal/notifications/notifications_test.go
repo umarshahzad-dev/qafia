@@ -49,6 +49,12 @@ func (noopEnqueuer) EnqueuePasswordResetEmail(context.Context, uuid.UUID, string
 func (noopEnqueuer) EnqueueMediaDeleteKeys(context.Context, []string) error {
 	return nil
 }
+func (noopEnqueuer) EnqueueAIAnalysis(context.Context, uuid.UUID) error {
+	return nil
+}
+func (noopEnqueuer) EnqueueAIGenerate(context.Context, uuid.UUID) error {
+	return nil
+}
 
 type failingEmitter struct{}
 

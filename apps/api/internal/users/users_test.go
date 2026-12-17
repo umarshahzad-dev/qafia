@@ -270,6 +270,14 @@ func (f *fakeEnqueuer) EnqueueMediaDeleteKeys(_ context.Context, keys []string) 
 	return nil
 }
 
+func (f *fakeEnqueuer) EnqueueAIAnalysis(_ context.Context, _ uuid.UUID) error {
+	return nil
+}
+
+func (f *fakeEnqueuer) EnqueueAIGenerate(_ context.Context, _ uuid.UUID) error {
+	return nil
+}
+
 func (f *fakeEnqueuer) snapshotDeletedKeys() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
