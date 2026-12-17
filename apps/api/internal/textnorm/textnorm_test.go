@@ -189,6 +189,19 @@ func TestNormalizeForProsodyPreservesUrduYehDistinctionAndLines(t *testing.T) {
 	if tr != "ışık\ninci" {
 		t.Fatalf("NormalizeForProsody(tr) = %q, want %q", tr, "ışık\ninci")
 	}
+
+	// Arabic prosody strips harakat/tatweel, unifies Alef and Persian/Urdu ک/ی,
+	// and preserves Arabic ك, ى vs ي, and ة vs ه.
+	ar := "أَحْمَدُ\u0640 إِكْرام آفاق ٱلْـمَدى\r\nقَريبَةٌ وَقَلْبُهُ وَكتاب کريم\n\nشاطي"
+	gotAR := textnorm.NormalizeForProsody(textnorm.LangAR, ar)
+	wantAR := "احمد اكرام افاق المدى\nقريبة وقلبه وكتاب كريم\n\nشاطي"
+	if gotAR != wantAR {
+		t.Fatalf("NormalizeForProsody(ar) = %q, want %q", gotAR, wantAR)
+	}
+	// Verify NormalizeSearch still folds ك->ک, ى->ي, and ة->ه as before.
+	if gotSearch := textnorm.NormalizeSearch(textnorm.LangAR, "قريبة مدى كتاب"); gotSearch != "قريبه مدي کتاب" {
+		t.Fatalf("NormalizeSearch(ar) = %q, want %q", gotSearch, "قريبه مدي کتاب")
+	}
 }
 
 func TestDetectLanguage(t *testing.T) {

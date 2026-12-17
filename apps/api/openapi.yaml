@@ -2387,6 +2387,8 @@ components:
             - "null"
         radif:
           type: string
+        rawi:
+          type: string
         redif:
           type: string
         rhymeScheme:

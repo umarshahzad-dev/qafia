@@ -21,10 +21,29 @@ const (
 
 // NormalizeNFC returns the Unicode NFC canonical form of s.
 func NormalizeNFC(s string) string {
-	if isASCII(s) {
+	if isNFCFast(s) || norm.NFC.IsNormalString(s) {
 		return s
 	}
 	return norm.NFC.String(s)
+}
+
+// isNFCFast reports whether s consists exclusively of ASCII bytes and
+// non-combining Arabic base letters (U+0621..U+064A), which are always NFC.
+func isNFCFast(s string) bool {
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < utf8.RuneSelf {
+			i++
+			continue
+		}
+		// UTF-8 for U+0621..U+064A is 2 bytes starting with 0xD8 (0xA1..0xBF) or 0xD9 (0x80..0x8A).
+		if i+1 < len(s) && ((b == 0xD8 && s[i+1] >= 0xA1) || (b == 0xD9 && s[i+1] <= 0x8A)) {
+			i += 2
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func isASCII(s string) bool {
@@ -109,6 +128,14 @@ func NormalizeSearch(lang, text string) string {
 	for i < n {
 		// Skip whitespace
 		for i < n {
+			if nfc[i] < utf8.RuneSelf {
+				c := nfc[i]
+				if c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\v' || c == '\f' {
+					i++
+					continue
+				}
+				break
+			}
 			r, size := utf8.DecodeRuneInString(nfc[i:])
 			if !unicode.IsSpace(r) {
 				break
@@ -120,6 +147,14 @@ func NormalizeSearch(lang, text string) string {
 		}
 		start := i
 		for i < n {
+			if nfc[i] < utf8.RuneSelf {
+				c := nfc[i]
+				if c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\v' || c == '\f' {
+					break
+				}
+				i++
+				continue
+			}
 			r, size := utf8.DecodeRuneInString(nfc[i:])
 			if unicode.IsSpace(r) {
 				break
@@ -169,7 +204,22 @@ func NormalizeSearch(lang, text string) string {
 			continue
 		}
 
-		normTok := normalizeSearchToken(lang, tok, false)
+		if (lang == LangAR || lang == LangUR) {
+			if pureAR, needsFold := inspectArabicBlockToken(tok); pureAR {
+				if !first {
+					b.WriteByte(' ')
+				}
+				first = false
+				if !needsFold {
+					b.WriteString(tok)
+				} else {
+					writeFoldedArabicToken(&b, tok, true)
+				}
+				continue
+			}
+		}
+
+		normTok, maybeTurkish := normalizeSearchTokenFast(lang, tok, false)
 		if normTok == "" {
 			continue
 		}
@@ -179,7 +229,7 @@ func NormalizeSearch(lang, text string) string {
 		first = false
 		b.WriteString(normTok)
 
-		if lang == LangTR || containsTurkishChar(tok) {
+		if lang == LangTR || (maybeTurkish && containsTurkishChar(tok)) {
 			asciiTok := FoldTurkishASCII(normTok)
 			if asciiTok != "" && asciiTok != normTok {
 				b.WriteByte(' ')
@@ -261,7 +311,7 @@ func NormalizeForProsody(lang, text string) string {
 	case LangUR:
 		nfc = normalizeUrduProsody(nfc)
 	case LangAR:
-		nfc = foldArabicUrdu(nfc, true)
+		nfc = normalizeArabicProsody(nfc)
 	case LangBN:
 		nfc = foldBengali(nfc, false)
 	default:
@@ -272,57 +322,86 @@ func NormalizeForProsody(lang, text string) string {
 	b.Grow(len(nfc))
 	lineStart := true
 	pendingSpace := false
-	for i := 0; i < len(nfc); i++ {
+	runStart := -1
+	flushRun := func(end int) {
+		if runStart >= 0 && end > runStart {
+			if pendingSpace {
+				b.WriteByte(' ')
+				pendingSpace = false
+			}
+			b.WriteString(nfc[runStart:end])
+			lineStart = false
+		}
+		runStart = -1
+	}
+	for i := 0; i < len(nfc); {
 		c := nfc[i]
 		if c == '\r' {
+			flushRun(i)
 			if i+1 < len(nfc) && nfc[i+1] == '\n' {
 				i++
 			}
 			b.WriteByte('\n')
 			lineStart = true
 			pendingSpace = false
+			i++
 			continue
 		}
 		if c == '\n' {
+			flushRun(i)
 			b.WriteByte('\n')
 			lineStart = true
 			pendingSpace = false
+			i++
 			continue
 		}
 		if c < utf8.RuneSelf {
 			if c == ' ' || c == '\t' || c == '\v' || c == '\f' {
+				flushRun(i)
 				if !lineStart {
 					pendingSpace = true
 				}
+				i++
 				continue
 			}
-			if pendingSpace {
-				b.WriteByte(' ')
-				pendingSpace = false
+			if runStart < 0 {
+				runStart = i
 			}
-			b.WriteByte(c)
-			lineStart = false
+			i++
 			continue
 		}
 		r, size := utf8.DecodeRuneInString(nfc[i:])
-		i += size - 1
-		if unicode.IsSpace(r) {
+		if (r < 0x0600 || r > 0x06FF) && unicode.IsSpace(r) {
+			flushRun(i)
 			if !lineStart {
 				pendingSpace = true
 			}
+			i += size
 			continue
 		}
-		if pendingSpace {
-			b.WriteByte(' ')
-			pendingSpace = false
+		if runStart < 0 {
+			runStart = i
 		}
-		b.WriteRune(r)
-		lineStart = false
+		i += size
 	}
+	flushRun(len(nfc))
 	return b.String()
 }
 
 func normalizeSearchToken(lang, tok string, foldTurkish bool) string {
+	normTok, _ := normalizeSearchTokenFast(lang, tok, foldTurkish)
+	return normTok
+}
+
+func normalizeSearchTokenFast(lang, tok string, foldTurkish bool) (string, bool) {
+	if (lang == LangAR || lang == LangUR) && !foldTurkish {
+		if pureAR, needsFold := inspectArabicBlockToken(tok); pureAR {
+			if !needsFold {
+				return tok, false
+			}
+			return foldArabicUrdu(tok, true), false
+		}
+	}
 	var s string
 	if foldTurkish {
 		s = FoldTurkishASCII(tok)
@@ -335,13 +414,50 @@ func normalizeSearchToken(lang, tok string, foldTurkish bool) string {
 		s = foldArabicUrdu(s, true)
 		s = foldBengali(s, true)
 	}
-	return s
+	return s, true
+}
+
+func inspectArabicBlockToken(s string) (pureAR bool, needsFold bool) {
+	for i := 0; i < len(s); {
+		if s[i] < utf8.RuneSelf {
+			return false, false
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r < 0x0600 || r > 0x06FF {
+			return false, false
+		}
+		if (r >= 0x064B && r <= 0x065F) || r == 0x0670 || r == 0x0640 {
+			needsFold = true
+		} else {
+			switch r {
+			case 'أ', 'إ', 'آ', 'ٱ', 'ى', 'ی', 'ے', 'ك', 'ة', 'ہ', 'ۀ', 'ۂ':
+				needsFold = true
+			}
+		}
+		i += size
+	}
+	return true, needsFold
 }
 
 // lowerLatinSafe lowercases text while mapping Turkish capital İ (\u0130) to 'i'
 // without leaving a combining dot above, while keeping ASCII 'I' -> 'i'.
 func lowerLatinSafe(s string) string {
-	if !strings.ContainsRune(s, '\u0130') {
+	hasUpper := false
+	hasDotI := false
+	for _, r := range s {
+		if r == '\u0130' {
+			hasDotI = true
+			hasUpper = true
+			break
+		}
+		if (r >= 'A' && r <= 'Z') || (r >= 0x80 && unicode.IsUpper(r)) {
+			hasUpper = true
+		}
+	}
+	if !hasUpper {
+		return s
+	}
+	if !hasDotI {
 		return strings.ToLower(s)
 	}
 	var b strings.Builder
@@ -391,13 +507,35 @@ func normalizeUrduProsody(s string) string {
 	return b.String()
 }
 
+// normalizeArabicProsody strips harakat and tatweel, normalizes Alef variants
+// to bare Alef, and folds Persian/Urdu Kaf ('ک') and Yeh ('ی') to Arabic
+// forms ('ك', 'ي') while keeping 'ى' distinct from 'ي' and 'ة' distinct from 'ه'.
+func normalizeArabicProsody(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if (r >= 0x064B && r <= 0x065F) || r == 0x0670 || r == 0x0640 {
+			continue
+		}
+		switch r {
+		case 'أ', 'إ', 'آ', 'ٱ':
+			b.WriteRune('ا')
+		case 'ک':
+			b.WriteRune('ك')
+		case 'ی':
+			b.WriteRune('ي')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // foldArabicUrdu strips harakat (\u064B-\u065F, \u0670) and tatweel (\u0640),
 // and unifies Alef, Kaf, and Heh/Ta Marbuta forms. When unifyYeh is true,
 // all Yeh forms (ي ى ی ے) fold to 'ي'; when false (Urdu prosody), 'ي'/'ى'
 // normalize to 'ی' while keeping 'ی' (\u06CC) and 'ے' (\u06D2) distinct.
-func foldArabicUrdu(s string, unifyYeh bool) string {
-	var b strings.Builder
-	b.Grow(len(s))
+func writeFoldedArabicToken(b *strings.Builder, s string, unifyYeh bool) {
 	for _, r := range s {
 		if (r >= 0x064B && r <= 0x065F) || r == 0x0670 || r == 0x0640 {
 			continue
@@ -421,12 +559,53 @@ func foldArabicUrdu(s string, unifyYeh bool) string {
 			b.WriteRune(r)
 		}
 	}
+}
+
+func foldArabicUrdu(s string, unifyYeh bool) string {
+	needsFold := false
+	for _, r := range s {
+		if (r >= 0x064B && r <= 0x065F) || r == 0x0670 || r == 0x0640 {
+			needsFold = true
+			break
+		}
+		switch r {
+		case 'أ', 'إ', 'آ', 'ٱ', 'ى', 'ی', 'ے', 'ك', 'ة', 'ہ', 'ۀ', 'ۂ':
+			needsFold = true
+		case 'ي':
+			if !unifyYeh {
+				needsFold = true
+			}
+		}
+		if needsFold {
+			break
+		}
+	}
+	if !needsFold {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	writeFoldedArabicToken(&b, s, unifyYeh)
 	return b.String()
 }
 
 // foldBengali strips ZWJ/ZWNJ (\u200C/\u200D) and, when foldNukta is true,
 // folds precomposed or NFC-decomposed Nukta consonants: য়→য, ড়→র, ঢ়→ঢ.
 func foldBengali(s string, foldNukta bool) string {
+	needsFold := false
+	for _, r := range s {
+		if r == '\u200C' || r == '\u200D' {
+			needsFold = true
+			break
+		}
+		if foldNukta && (r == '\u09DF' || r == '\u09DC' || r == '\u09DD' || r == '\u09BC') {
+			needsFold = true
+			break
+		}
+	}
+	if !needsFold {
+		return s
+	}
 	runes := []rune(s)
 	var b strings.Builder
 	b.Grow(len(s))

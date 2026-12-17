@@ -1,0 +1,262 @@
+[
+  {
+    "id": "ar-01",
+    "title": "قصيدة مصرّعة في السهر",
+    "language": "ar",
+    "content": "قف بالديار وناد طيف القمر\nهل عاد من سمر الليالي السهر\n\nتمضي الليالي والمدى صامت\nوالريح تهمس في حنايا الشجر\n\nيا قلب صبرا إن في غدنا\nفجرا يبدد وحشة المنتظر",
+    "expected": {
+      "rhymeScheme": "AA BA CA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ر",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-02",
+    "title": "قصيدة بلا تصريع",
+    "language": "ar",
+    "content": "يا صاحبي والليل يطوي خطانا\nكم ذا تذكرنا ربوع المنازل\n\nسار الركاب على دروب السرى\nوتركوا في القلب شوق العواذل\n\nإني أقيم على الوفاء عهودهم\nرغم النوى وتبدلِ الرحال",
+    "expected": {
+      "rhymeScheme": "AB CB DB",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ل",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-03",
+    "title": "مطلع المعلقة بالتشكيل",
+    "language": "ar",
+    "content": "قِفَا نَبْكِ مِنْ ذِكْرَى حَبِيبٍ وَمَنْزِلِ\nبِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ\n\nفَتُوضِحَ فَالمِقْرَاةِ لَمْ يَعْفُ رَسْمُهَا\nلِمَا نَسَجَتْهَا مِنْ جَنُوبٍ وَشَمْأَلِ",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ل",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-04",
+    "title": "قصيدة موحدة القافية بيتا ببيت",
+    "language": "ar",
+    "content": "على قدر أهل العزم تأتي العزائم\nوتأتي على قدر الكرام المكارم\nوتصغر في عين العظيم العظائم\nإذا أقبلت بالعدل يوما مواسم\nففي همة الأحرار تسمو المعالم\nويحيا على صدق الوفاء الأكارم",
+    "expected": {
+      "rhymeScheme": "AAAAAA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "م",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-05",
+    "title": "قطعة في الحلم",
+    "language": "ar",
+    "content": "إذا ضاق صدر المرء عن سر نفسه\nفصدر الذي يستودع السر أضيق\nوليس يضيع الحلم عند أولي النهى\nإذا صار في صمت الكرام يوثق",
+    "expected": {
+      "rhymeScheme": "ABCB",
+      "formHint": "qita",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ق",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-06",
+    "title": "قطعة على العهد",
+    "language": "ar",
+    "content": "مررت على دار الحبيب مسلما\nفأوحشني طول السكوت عن الرد\n\nفإن غاب عن عيني خيال ديارهم\nفذكرهم في القلب باق على العهد",
+    "expected": {
+      "rhymeScheme": "AB CB",
+      "formHint": "qita",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "د",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-07",
+    "title": "رباعية الفجر",
+    "language": "ar",
+    "content": "يا ساري الليل في ظلام السحر\nاطلب ضياء الفجر بين البشر\nكم من قلوب أثقلتها الهموم\nتلقى الأماني في صفاء المطر",
+    "expected": {
+      "rhymeScheme": "AABA",
+      "formHint": "rubai",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ر",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-08",
+    "title": "رباعية البستان",
+    "language": "ar",
+    "content": "زرعنا بذور الود في كل بستان\nوصغنا نشيد الشوق من نبض وجدان\nفلا ينقضي عهد الوفاء وإحسان\nولن ينطوي ذكر الهوى طول أزمان",
+    "expected": {
+      "rhymeScheme": "AAAA",
+      "formHint": "rubai",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ن",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-09",
+    "title": "موشحة التلال",
+    "language": "ar",
+    "content": "طلع الصباح على التلال\nواخضرت السحب الظلال\nوهفا النسيم إلى الورود\nفشدا الهزار على الخلود",
+    "expected": {
+      "rhymeScheme": "AABB",
+      "formHint": "stanzaic",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ل",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-10",
+    "title": "مقطوعة متناوبة القافية",
+    "language": "ar",
+    "content": "في سكون الليل يسري الحلم\nبين أطياف السنا والنور\nيرسم الفجر الذي يبتسم\nفوق أمواج المدى المسحور\n\nيا ربيع العمر كن لي ظلا\nفي هجير الشوق والأحزان\nإنني أرنو لوجه أطلا\nيمنح الأرواح بالسلوان",
+    "expected": {
+      "rhymeScheme": "ABAB CDCD",
+      "formHint": "stanzaic",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "م",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-11",
+    "title": "وصل هاء الغائبة",
+    "language": "ar",
+    "content": "ما بال عينك لا تجف دموعها\nوالشوق يوقظ في الدجى مسموعها\n\nسكنت مرابعها الرياح وأقفرت\nمن بعد أن كانت تضيء شموعها\n\nيا سائلين عن القلوب وحالها\nإن المحبة قد كوت بضلوعها",
+    "expected": {
+      "rhymeScheme": "AA BA CA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ع",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-12",
+    "title": "وصل هاء الغائب",
+    "language": "ar",
+    "content": "كم عاشق كتم الهوى في صدره\nفأذاع مكنون الغرام بشعره\n\nيمضي الزمان ولا تزال طيوفه\nتختال بين نسيمه وعطره",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ر",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-13",
+    "title": "وصل هم الجمع",
+    "language": "ar",
+    "content": "بان الخليط ولم تزل أخبارهم\nتتلى فتذكر بالوفا آثارهم\n\nرحلوا ولكن في الفؤاد بقايا\nتروي لنا عبق الصبا وديارهم",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ر",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-14",
+    "title": "تاء التأنيث المربوطة",
+    "language": "ar",
+    "content": "كانت لنا في الحي دار قريبة\nتغفو على همس الصباح رتيبة\n\nواليوم أضحت في الفؤاد منازلي\nتمضي بها شمس الأصيل غريبة",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ب",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-15",
+    "title": "الهاء الأصلية في الروي",
+    "language": "ar",
+    "content": "عذب حديثك مثل صافي مياه\nتنساب رقراقة على أفواه\n\nأحيا بها أملي وأسقي خاطري\nفالشعر نور فاض من شفاه",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ه",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-16",
+    "title": "الألف المقصورة والممدودة",
+    "language": "ar",
+    "content": "عهد الصبا قد بان عنا وانقضى\nوالقلب من ألم التذكر ما رضا\n\nقد كنت أحسب أن وصلك دائم\nواليوم أرثي في الليالي ما مضى",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ض",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-17",
+    "title": "روي اللام مع الياء",
+    "language": "ar",
+    "content": "سرت النجوم على صفاء ليالي\nتحكي لنا أسرار كل معالي\n\nفاسأل فؤادك عن مدى أشواقه\nتجد المحبة في ذرى الأعالي",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ل",
+      "isMatla": true
+    }
+  },
+  {
+    "id": "ar-18",
+    "title": "شعر حر واحد",
+    "language": "ar",
+    "content": "على الرصيف القديم\nتسقط أوراق الخريف بصمت\nولا أحد ينتظر القطار\nسوى ظل شجرة وحيدة",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-19",
+    "title": "شعر حر اثنان",
+    "language": "ar",
+    "content": "في آخر المقهى\nتبرد القهوة ببطء\nوتكتب الريح على الزجاج\nأسماء من رحلوا\nدون وداع",
+    "expected": {
+      "rhymeScheme": "free",
+      "formHint": "free",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "",
+      "isMatla": false
+    }
+  },
+  {
+    "id": "ar-20",
+    "title": "واو الجماعة وألف التفريق",
+    "language": "ar",
+    "content": "وقف الرفاق على الديار وقالوا\nنحو الحبيب مع الغروب ومالوا\n\nساروا على درب المحبة كلهم\nحتى أتى فجر السعادة ونالوا",
+    "expected": {
+      "rhymeScheme": "AA BA",
+      "formHint": "qasida",
+      "meterSystem": "qafiya_rawi",
+      "rawi": "ل",
+      "isMatla": true
+    }
+  }
+]
