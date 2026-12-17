@@ -1,7 +1,7 @@
 import { extractApiErrorMessage } from "@qafia/api-client";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
-import { useLanguagesQuery } from "../features/auth/AuthPrimitives";
+import { DiscoveryContextRail } from "../features/feed/DiscoveryContextRail";
 import { UserAvatar } from "../features/profile/UserAvatar";
 import { useAuth } from "./auth";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
@@ -164,7 +164,6 @@ export function AppShell() {
 	const apiClient = useApiClient();
 	const { theme, setTheme } = useTheme();
 	const { status, user, updateUser, logout } = useAuth();
-	const { data: languages } = useLanguagesQuery();
 	const nextTheme = NEXT_THEME[theme];
 
 	async function handleThemeSelect(target: ThemePreference) {
@@ -203,6 +202,13 @@ export function AppShell() {
 						Qafia
 					</Link>
 					<div className="flex flex-wrap items-center justify-end gap-1.5">
+						<Link
+							to="/search"
+							aria-label="Search poems and poets"
+							className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+						>
+							Search
+						</Link>
 						{status === "loading" ? (
 							<div
 								aria-label="Checking session"
@@ -291,12 +297,9 @@ export function AppShell() {
 								<span>Home</span>
 							</NavLink>
 
-							<span aria-disabled="true" className={disabledNavSlotClass()}>
+							<NavLink to="/explore" className={navLinkClass}>
 								<span>Explore</span>
-								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-									Soon
-								</span>
-							</span>
+							</NavLink>
 
 							<NavLink to="/write" className={navLinkClass}>
 								<span>Write</span>
@@ -393,63 +396,7 @@ export function AppShell() {
 					className="hidden lg:block lg:w-[300px] lg:shrink-0"
 				>
 					<div className="sticky top-10 flex flex-col gap-5">
-						<section className="rounded-xl border border-hairline bg-surface p-4">
-							<div className="flex items-center justify-between gap-2">
-								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-									Quick search
-								</h2>
-								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-									Soon
-								</span>
-							</div>
-							<input
-								id="quick-search-coming-soon"
-								name="quickSearch"
-								type="search"
-								disabled
-								aria-label="Search poems and poets (coming soon)"
-								placeholder="Search poems & poets..."
-								className="mt-3 w-full cursor-not-allowed rounded-lg border border-hairline bg-subtle px-3 py-2 text-xs text-muted placeholder:text-muted opacity-70"
-							/>
-						</section>
-
-						{languages && languages.length > 0 && (
-							<section className="rounded-xl border border-hairline bg-surface p-4">
-								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-									Active languages
-								</h2>
-								<ul className="mt-3 flex flex-wrap gap-1.5">
-									{languages.map((lang) => (
-										<li
-											key={lang.code}
-											lang={lang.code}
-											dir={lang.direction}
-											className="bidi-plaintext inline-flex items-center gap-1.5 rounded-full border border-hairline bg-subtle px-2.5 py-1 text-xs text-ink"
-										>
-											<span className="font-medium">{lang.nativeName}</span>
-											<span className="font-mono text-[10px] uppercase text-muted">
-												{lang.code}
-											</span>
-										</li>
-									))}
-								</ul>
-							</section>
-						)}
-
-						<section className="rounded-xl border border-hairline bg-surface p-4">
-							<div className="flex items-center justify-between gap-2">
-								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-									Trending &amp; Writers
-								</h2>
-								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-									Soon
-								</span>
-							</div>
-							<p className="mt-2 text-xs leading-relaxed text-muted">
-								24h trending hashtags and suggested multilingual poets will
-								appear here once poem feeds launch.
-							</p>
-						</section>
+						<DiscoveryContextRail />
 
 						<section className="rounded-xl border border-hairline bg-surface p-4">
 							<h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
@@ -511,13 +458,9 @@ export function AppShell() {
 				<NavLink to="/" end className={mobileNavLinkClass}>
 					<span>Home</span>
 				</NavLink>
-				<span
-					aria-disabled="true"
-					className="inline-flex min-h-11 min-w-11 flex-1 cursor-not-allowed flex-col items-center justify-center rounded-lg px-2 py-1 text-xs font-medium text-muted opacity-65"
-				>
+				<NavLink to="/explore" className={mobileNavLinkClass}>
 					<span>Explore</span>
-					<span className="text-[10px] uppercase tracking-wide">Soon</span>
-				</span>
+				</NavLink>
 				<NavLink to="/write" className={mobileNavLinkClass}>
 					<span>Write</span>
 				</NavLink>

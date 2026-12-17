@@ -444,7 +444,7 @@ describe("M1-1c Web Auth Provider & Auth Screens", () => {
 		);
 
 		expect(
-			await screen.findByRole("heading", { name: "Living Languages of Qafia" }),
+			await screen.findByRole("heading", { name: "Poetry Feed" }),
 		).toBeTruthy();
 	});
 
@@ -547,7 +547,7 @@ describe("M1-1c Web Auth Provider & Auth Screens", () => {
 			await screen.findByLabelText("Email verification required"),
 		).toBeTruthy();
 		expect(
-			await screen.findByRole("heading", { name: "Living Languages of Qafia" }),
+			await screen.findByRole("heading", { name: "Poetry Feed" }),
 		).toBeTruthy();
 	});
 

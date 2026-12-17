@@ -339,9 +339,10 @@ describe("M1-5b Web Social Interactions, Comments & Safety UI", () => {
 		});
 
 		// Rollback on DELETE /like error
+		const main = screen.getByRole("main");
 		fireEvent.click(screen.getByRole("button", { name: "Unlike poem" }));
 		await waitFor(() => {
-			const alert = screen.getByRole("alert");
+			const alert = within(main).getByRole("alert");
 			expect(alert.textContent).toContain("Unable to unlike right now.");
 			const rolledBack = screen.getByRole("button", { name: "Unlike poem" });
 			expect(rolledBack.getAttribute("aria-pressed")).toBe("true");
@@ -572,9 +573,10 @@ describe("M1-5b Web Social Interactions, Comments & Safety UI", () => {
 		});
 
 		// Rollback on unfollow error
+		const main = screen.getByRole("main");
 		fireEvent.click(screen.getByRole("button", { name: "Unfollow @poet_a" }));
 		await waitFor(() => {
-			expect(screen.getByRole("alert").textContent).toContain(
+			expect(within(main).getByRole("alert").textContent).toContain(
 				"Unfollow failed right now.",
 			);
 			expect(
@@ -1116,7 +1118,8 @@ describe("M1-5b Web Social Interactions, Comments & Safety UI", () => {
 		renderAt("/settings?tab=blocked", client, makeSession());
 
 		expect(await screen.findByText("Blocks unavailable.")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		const main = screen.getByRole("main");
+		fireEvent.click(within(main).getByRole("button", { name: "Retry" }));
 
 		expect(await screen.findByText("Poet A")).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Load more" }));

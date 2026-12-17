@@ -81,6 +81,11 @@ export function FollowButton({
 				"poem",
 				"follow-list",
 				"collection",
+				"feed-for-you",
+				"feed-following",
+				"explore",
+				"writers",
+				"search",
 			]);
 			setOptimistic({ from: isFollowing, to: nextFollowing });
 			syncFollowCaches(queryClient, userId, username, nextFollowing);
