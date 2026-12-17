@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	apidb "github.com/umarshahzad-dev/qafia/apps/api/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/auth"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/discovery"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/poems"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/social"
@@ -106,13 +108,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 		_ = enqueuer.Close()
 	}()
 
+	sseBroker := platform.NewSSEBroker(redisClient, logger)
+	notifSvc := notifications.NewService(queries, redisClient, sseBroker, cfg.S3PublicBaseURL, logger)
+
 	authSvc := auth.NewService(pool, queries, cfg.JWTAccessSecret, enqueuer, logger)
 	authSvc.WithGoogleOAuth(auth.NewIDTokenVerifier(), cfg.GoogleClientID)
 	authSvc.WithMediaPublicBaseURL(cfg.S3PublicBaseURL)
+	authSvc.WithSSERevoker(sseBroker.RevokeUserStream)
 
 	usersSvc := users.NewService(pool, queries, s3Client, enqueuer, cfg.S3PublicBaseURL, logger)
 	poemsSvc := poems.NewService(pool, queries, rateLimiter, cfg.S3PublicBaseURL, logger)
 	socialSvc := social.NewService(pool, queries, cfg.S3PublicBaseURL, logger)
+	socialSvc.WithEmitter(notifSvc)
 	discoverySvc := discovery.NewService(queries, redisClient, cfg.S3PublicBaseURL, logger)
 
 	router := platform.NewRouter(platform.Dependencies{
@@ -129,6 +136,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 			poems.RegisterRoutes(v1, poemsSvc, authSvc, rateLimiter)
 			social.RegisterRoutes(v1, socialSvc, authSvc, rateLimiter)
 			discovery.RegisterRoutes(v1, discoverySvc, authSvc, rateLimiter)
+			notifications.RegisterRoutes(v1, notifSvc, authSvc, rateLimiter)
+		},
+		RegisterRawV1: func(r chi.Router) {
+			notifications.RegisterRawRoutes(r, sseBroker)
 		},
 	})
 
@@ -178,6 +189,7 @@ func exportOpenAPI(outPath string) error {
 		poems.RegisterRoutes(v1, nil, nil, nil)
 		social.RegisterRoutes(v1, nil, nil, nil)
 		discovery.RegisterRoutes(v1, nil, nil, nil)
+		notifications.RegisterRoutes(v1, nil, nil, nil)
 	})
 	if err != nil {
 		return fmt.Errorf("generate openapi yaml: %w", err)

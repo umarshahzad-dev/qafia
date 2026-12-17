@@ -16,6 +16,7 @@ type Querier interface {
 	AnonymizeComment(ctx context.Context, id uuid.UUID) error
 	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
 	AppendUserSelectedLanguage(ctx context.Context, arg AppendUserSelectedLanguageParams) (uuid.UUID, error)
+	CheckNotificationEmitAllowed(ctx context.Context, arg CheckNotificationEmitAllowedParams) (CheckNotificationEmitAllowedRow, error)
 	CheckReportableComment(ctx context.Context, id uuid.UUID) (bool, error)
 	CheckReportablePoem(ctx context.Context, id uuid.UUID) (bool, error)
 	CheckReportableUser(ctx context.Context, id uuid.UUID) (bool, error)
@@ -23,6 +24,7 @@ type Querier interface {
 	ConfirmMediaAsset(ctx context.Context, arg ConfirmMediaAssetParams) (MediaAsset, error)
 	ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error
 	CountActiveLanguagesByCodes(ctx context.Context, codes []string) (int64, error)
+	CountUnreadNotifications(ctx context.Context, recipientID uuid.UUID) (int32, error)
 	CountUserCollections(ctx context.Context, ownerID uuid.UUID) (int32, error)
 	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
 	CreateCollection(ctx context.Context, arg CreateCollectionParams) (Collection, error)
@@ -58,6 +60,7 @@ type Querier interface {
 	DeleteCommentLikesByCommentID(ctx context.Context, commentID uuid.UUID) error
 	DeleteFollow(ctx context.Context, arg DeleteFollowParams) (int32, error)
 	DeleteMediaAssetsByIDs(ctx context.Context, ids []uuid.UUID) error
+	DeleteNotificationsOlderThan90Days(ctx context.Context) (int64, error)
 	DeletePoemByID(ctx context.Context, id uuid.UUID) error
 	DeletePoemHashtags(ctx context.Context, poemID uuid.UUID) error
 	DeletePoemLike(ctx context.Context, arg DeletePoemLikeParams) (int32, error)
@@ -78,6 +81,7 @@ type Querier interface {
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
 	GetMediaAssetByID(ctx context.Context, id uuid.UUID) (MediaAsset, error)
 	GetMediaAssetByIDForUpdate(ctx context.Context, id uuid.UUID) (MediaAsset, error)
+	GetNotificationPreferences(ctx context.Context, userID uuid.UUID) (NotificationPreference, error)
 	GetParentCommentForRead(ctx context.Context, arg GetParentCommentForReadParams) (GetParentCommentForReadRow, error)
 	GetPoemByIDForUpdate(ctx context.Context, id uuid.UUID) (Poem, error)
 	GetPoemDetailByID(ctx context.Context, arg GetPoemDetailByIDParams) (GetPoemDetailByIDRow, error)
@@ -107,6 +111,7 @@ type Querier interface {
 	InsertBlock(ctx context.Context, arg InsertBlockParams) (int32, error)
 	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int32, error)
 	InsertFollow(ctx context.Context, arg InsertFollowParams) (int32, error)
+	InsertNotification(ctx context.Context, arg InsertNotificationParams) (InsertNotificationRow, error)
 	InsertPoemHashtag(ctx context.Context, arg InsertPoemHashtagParams) error
 	InsertPoemLike(ctx context.Context, arg InsertPoemLikeParams) (int32, error)
 	InsertRepost(ctx context.Context, arg InsertRepostParams) (int32, error)
@@ -129,6 +134,7 @@ type Querier interface {
 	ListHashtagsByPoemIDs(ctx context.Context, poemIds []uuid.UUID) ([]ListHashtagsByPoemIDsRow, error)
 	ListMyPoemsByUpdated(ctx context.Context, arg ListMyPoemsByUpdatedParams) ([]ListMyPoemsByUpdatedRow, error)
 	ListMyPublishedPoems(ctx context.Context, arg ListMyPublishedPoemsParams) ([]ListMyPublishedPoemsRow, error)
+	ListNotificationsForRecipient(ctx context.Context, arg ListNotificationsForRecipientParams) ([]ListNotificationsForRecipientRow, error)
 	ListPublishedPoemsByAuthor(ctx context.Context, arg ListPublishedPoemsByAuthorParams) ([]ListPublishedPoemsByAuthorRow, error)
 	ListRepliesByParentComment(ctx context.Context, arg ListRepliesByParentCommentParams) ([]ListRepliesByParentCommentRow, error)
 	ListTopLevelCommentsByPoem(ctx context.Context, arg ListTopLevelCommentsByPoemParams) ([]ListTopLevelCommentsByPoemRow, error)
@@ -140,7 +146,9 @@ type Querier interface {
 	LockUserForCollectionCreate(ctx context.Context, id uuid.UUID) (LockUserForCollectionCreateRow, error)
 	LockUserPoemsForUpdate(ctx context.Context, authorID uuid.UUID) ([]uuid.UUID, error)
 	LockUsersForUpdateByIDs(ctx context.Context, ids []uuid.UUID) ([]LockUsersForUpdateByIDsRow, error)
+	MarkAllNotificationsRead(ctx context.Context, recipientID uuid.UUID) (int32, error)
 	MarkMediaAssetDeleted(ctx context.Context, id uuid.UUID) error
+	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (MarkNotificationReadRow, error)
 	MarkPoemAIAnalysisStale(ctx context.Context, poemID uuid.UUID) error
 	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error
 	MarkUserEmailVerified(ctx context.Context, id uuid.UUID) error
@@ -163,6 +171,7 @@ type Querier interface {
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpdateUserUsername(ctx context.Context, arg UpdateUserUsernameParams) (User, error)
 	UpsertHashtag(ctx context.Context, arg UpsertHashtagParams) (UpsertHashtagRow, error)
+	UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)
 }
 
 var _ Querier = (*Queries)(nil)

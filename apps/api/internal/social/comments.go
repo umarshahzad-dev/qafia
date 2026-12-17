@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
 
@@ -195,6 +196,7 @@ func (s *Service) CreateComment(ctx context.Context, actorID, poemID uuid.UUID, 
 
 	var resolvedParentID uuid.NullUUID
 	var replyToUserID uuid.NullUUID
+	var replyTargetAuthorID uuid.NullUUID
 
 	if clean.ParentID.Valid {
 		target, targetErr := qtx.GetCommentForReplyTargetForUpdate(ctx, db.GetCommentForReplyTargetForUpdateParams{
@@ -210,6 +212,7 @@ func (s *Service) CreateComment(ctx context.Context, actorID, poemID uuid.UUID, 
 		if !isReplyTargetAccessible(target, poem.ID) {
 			return CommentDTO{}, platform.NotFound(platform.CodeNotFound, "Parent comment not found.")
 		}
+		replyTargetAuthorID = target.AuthorID
 
 		if target.ParentID.Valid {
 			root, rootErr := qtx.GetCommentForReplyTargetForUpdate(ctx, db.GetCommentForReplyTargetForUpdateParams{
@@ -254,6 +257,45 @@ func (s *Service) CreateComment(ctx context.Context, actorID, poemID uuid.UUID, 
 
 	if err := tx.Commit(ctx); err != nil {
 		return CommentDTO{}, platform.Internal(fmt.Errorf("commit create comment tx: %w", err))
+	}
+
+	actorCopy := actorID
+	poemIDCopy := poem.ID
+	poemTitleCopy := poem.Title
+	meta := notifications.NotificationMetadataDTO{
+		PoemID:    &poemIDCopy,
+		PoemTitle: &poemTitleCopy,
+	}
+	if !clean.ParentID.Valid {
+		s.emitNotification(ctx, notifications.EmitInput{
+			RecipientID: poem.AuthorID,
+			ActorID:     &actorCopy,
+			Type:        notifications.TypeCommentCreated,
+			TargetType:  notifications.TargetComment,
+			TargetID:    commentID,
+			Metadata:    meta,
+		})
+	} else {
+		if replyTargetAuthorID.Valid {
+			s.emitNotification(ctx, notifications.EmitInput{
+				RecipientID: replyTargetAuthorID.UUID,
+				ActorID:     &actorCopy,
+				Type:        notifications.TypeCommentReplied,
+				TargetType:  notifications.TargetComment,
+				TargetID:    commentID,
+				Metadata:    meta,
+			})
+		}
+		if poem.AuthorID != actorID && (!replyTargetAuthorID.Valid || poem.AuthorID != replyTargetAuthorID.UUID) {
+			s.emitNotification(ctx, notifications.EmitInput{
+				RecipientID: poem.AuthorID,
+				ActorID:     &actorCopy,
+				Type:        notifications.TypeCommentCreated,
+				TargetType:  notifications.TargetComment,
+				TargetID:    commentID,
+				Metadata:    meta,
+			})
+		}
 	}
 
 	return s.loadCommentDTO(ctx, commentID, uuid.NullUUID{UUID: actorID, Valid: true})
@@ -468,11 +510,13 @@ func (s *Service) toggleCommentLike(ctx context.Context, actorID, commentID uuid
 	}
 
 	likesCount := comment.LikesCount
+	inserted := false
 	if like {
 		if _, err := qtx.InsertCommentLike(ctx, db.InsertCommentLikeParams{
 			UserID:    actorID,
 			CommentID: comment.ID,
 		}); err == nil {
+			inserted = true
 			likesCount, err = qtx.IncrementCommentLikesCount(ctx, comment.ID)
 			if err != nil {
 				return LikeStateDTO{}, platform.Internal(fmt.Errorf("increment comment %s likes_count: %w", comment.ID, err))
@@ -496,6 +540,23 @@ func (s *Service) toggleCommentLike(ctx context.Context, actorID, commentID uuid
 
 	if err := tx.Commit(ctx); err != nil {
 		return LikeStateDTO{}, platform.Internal(fmt.Errorf("commit comment like tx: %w", err))
+	}
+
+	if inserted && comment.AuthorID.Valid {
+		actorCopy := actorID
+		poemIDCopy := comment.PoemID
+		poemTitleCopy := comment.PoemTitle
+		s.emitNotification(ctx, notifications.EmitInput{
+			RecipientID: comment.AuthorID.UUID,
+			ActorID:     &actorCopy,
+			Type:        notifications.TypeCommentLiked,
+			TargetType:  notifications.TargetComment,
+			TargetID:    comment.ID,
+			Metadata: notifications.NotificationMetadataDTO{
+				PoemID:    &poemIDCopy,
+				PoemTitle: &poemTitleCopy,
+			},
+		})
 	}
 
 	return LikeStateDTO{

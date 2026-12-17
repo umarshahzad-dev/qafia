@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
 
@@ -19,6 +20,7 @@ import (
 type Service struct {
 	pool            *pgxpool.Pool
 	queries         db.Querier
+	emitter         notifications.Emitter
 	s3PublicBaseURL string
 	logger          *slog.Logger
 }
@@ -38,6 +40,27 @@ func NewService(
 		queries:         queries,
 		s3PublicBaseURL: strings.TrimRight(strings.TrimSpace(s3PublicBaseURL), "/"),
 		logger:          logger,
+	}
+}
+
+// WithEmitter configures an optional notification emitter invoked best-effort after commit.
+func (s *Service) WithEmitter(emitter notifications.Emitter) {
+	s.emitter = emitter
+}
+
+func (s *Service) emitNotification(ctx context.Context, in notifications.EmitInput) {
+	if s == nil || s.emitter == nil {
+		return
+	}
+	if err := s.emitter.Emit(ctx, in); err != nil {
+		s.logger.Warn("social_notification_emit_failed",
+			"type", in.Type,
+			"recipient_id", in.RecipientID.String(),
+			"target_type", in.TargetType,
+			"target_id", in.TargetID.String(),
+			"request_id", platform.RequestIDFromContext(ctx),
+			"error", err,
+		)
 	}
 }
 
@@ -82,10 +105,12 @@ func (s *Service) FollowUser(ctx context.Context, actorID, targetUserID uuid.UUI
 	}
 
 	followersCount := target.FollowersCount
+	followed := false
 	if _, err := qtx.InsertFollow(ctx, db.InsertFollowParams{
 		FollowerID:  actorID,
 		FollowingID: targetUserID,
 	}); err == nil {
+		followed = true
 		if _, err := qtx.IncrementUserFollowingCount(ctx, actorID); err != nil {
 			return FollowStateDTO{}, platform.Internal(fmt.Errorf("increment following_count: %w", err))
 		}
@@ -99,6 +124,17 @@ func (s *Service) FollowUser(ctx context.Context, actorID, targetUserID uuid.UUI
 
 	if err := tx.Commit(ctx); err != nil {
 		return FollowStateDTO{}, platform.Internal(fmt.Errorf("commit follow tx: %w", err))
+	}
+
+	if followed {
+		actorCopy := actorID
+		s.emitNotification(ctx, notifications.EmitInput{
+			RecipientID: targetUserID,
+			ActorID:     &actorCopy,
+			Type:        notifications.TypeUserFollowed,
+			TargetType:  notifications.TargetUser,
+			TargetID:    actorID,
+		})
 	}
 
 	return FollowStateDTO{
@@ -341,11 +377,13 @@ func (s *Service) togglePoemLike(ctx context.Context, actorID, poemID uuid.UUID,
 	}
 
 	likesCount := poem.LikesCount
+	inserted := false
 	if like {
 		if _, err := qtx.InsertPoemLike(ctx, db.InsertPoemLikeParams{
 			UserID: actorID,
 			PoemID: poem.ID,
 		}); err == nil {
+			inserted = true
 			likesCount, err = qtx.IncrementPoemLikesCount(ctx, poem.ID)
 			if err != nil {
 				return LikeStateDTO{}, platform.Internal(fmt.Errorf("increment poem %s likes_count: %w", poem.ID, err))
@@ -369,6 +407,23 @@ func (s *Service) togglePoemLike(ctx context.Context, actorID, poemID uuid.UUID,
 
 	if err := tx.Commit(ctx); err != nil {
 		return LikeStateDTO{}, platform.Internal(fmt.Errorf("commit poem like tx: %w", err))
+	}
+
+	if inserted {
+		actorCopy := actorID
+		poemIDCopy := poem.ID
+		poemTitleCopy := poem.Title
+		s.emitNotification(ctx, notifications.EmitInput{
+			RecipientID: poem.AuthorID,
+			ActorID:     &actorCopy,
+			Type:        notifications.TypePoemLiked,
+			TargetType:  notifications.TargetPoem,
+			TargetID:    poem.ID,
+			Metadata: notifications.NotificationMetadataDTO{
+				PoemID:    &poemIDCopy,
+				PoemTitle: &poemTitleCopy,
+			},
+		})
 	}
 
 	return LikeStateDTO{
@@ -425,12 +480,14 @@ func (s *Service) togglePoemRepost(ctx context.Context, actorID, poemID uuid.UUI
 	}
 
 	repostsCount := poem.RepostsCount
+	inserted := false
 	if repost {
 		if _, err := qtx.InsertRepost(ctx, db.InsertRepostParams{
 			ID:     repostID,
 			UserID: actorID,
 			PoemID: poem.ID,
 		}); err == nil {
+			inserted = true
 			repostsCount, err = qtx.IncrementPoemRepostsCount(ctx, poem.ID)
 			if err != nil {
 				return RepostStateDTO{}, platform.Internal(fmt.Errorf("increment poem %s reposts_count: %w", poem.ID, err))
@@ -454,6 +511,23 @@ func (s *Service) togglePoemRepost(ctx context.Context, actorID, poemID uuid.UUI
 
 	if err := tx.Commit(ctx); err != nil {
 		return RepostStateDTO{}, platform.Internal(fmt.Errorf("commit poem repost tx: %w", err))
+	}
+
+	if inserted {
+		actorCopy := actorID
+		poemIDCopy := poem.ID
+		poemTitleCopy := poem.Title
+		s.emitNotification(ctx, notifications.EmitInput{
+			RecipientID: poem.AuthorID,
+			ActorID:     &actorCopy,
+			Type:        notifications.TypePoemReposted,
+			TargetType:  notifications.TargetPoem,
+			TargetID:    poem.ID,
+			Metadata: notifications.NotificationMetadataDTO{
+				PoemID:    &poemIDCopy,
+				PoemTitle: &poemTitleCopy,
+			},
+		})
 	}
 
 	return RepostStateDTO{

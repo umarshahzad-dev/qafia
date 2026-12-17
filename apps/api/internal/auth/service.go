@@ -142,6 +142,7 @@ type Service struct {
 	googleVerifier  GoogleTokenVerifier
 	googleClientID  string
 	s3PublicBaseURL string
+	sseRevoker      func(ctx context.Context, userID uuid.UUID) error
 	logger          *slog.Logger
 	now             func() time.Time
 }
@@ -183,6 +184,11 @@ func (s *Service) WithGoogleOAuth(verifier GoogleTokenVerifier, clientID string)
 // WithMediaPublicBaseURL configures the public base URL used to resolve avatarUrl/coverUrl on PrivateUserDTO.
 func (s *Service) WithMediaPublicBaseURL(baseURL string) {
 	s.s3PublicBaseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+}
+
+// WithSSERevoker configures an optional post-commit callback to terminate active SSE streams on account deletion.
+func (s *Service) WithSSERevoker(revoker func(ctx context.Context, userID uuid.UUID) error) {
+	s.sseRevoker = revoker
 }
 
 // ValidateRegisterInput normalizes and validates registration fields, returning a 422 error map on failure.
@@ -1326,6 +1332,16 @@ func (s *Service) DeleteMe(ctx context.Context, userID uuid.UUID, in DeleteMeInp
 
 	if err := tx.Commit(ctx); err != nil {
 		return platform.Internal(fmt.Errorf("commit delete account tx: %w", err))
+	}
+
+	if s.sseRevoker != nil {
+		if revErr := s.sseRevoker(ctx, lockedUser.ID); revErr != nil {
+			s.logger.Warn("delete_me_sse_revoke_failed",
+				"user_id", lockedUser.ID.String(),
+				"request_id", platform.RequestIDFromContext(ctx),
+				"error", revErr,
+			)
+		}
 	}
 
 	if len(storageKeys) > 0 && s.enqueuer != nil {

@@ -875,6 +875,32 @@ components:
       required:
         - data
       type: object
+    ListNotificationsOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ListNotificationsOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/NotificationDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+        unreadCount:
+          format: int32
+          type: integer
+      required:
+        - data
+        - unreadCount
+        - pagination
+      type: object
     LoginRequestBody:
       additionalProperties: false
       properties:
@@ -894,6 +920,61 @@ components:
       required:
         - email
         - password
+      type: object
+    MarkAllNotificationsReadDTO:
+      additionalProperties: false
+      properties:
+        markedCount:
+          format: int32
+          type: integer
+        unreadCount:
+          format: int32
+          type: integer
+      required:
+        - markedCount
+        - unreadCount
+      type: object
+    MarkAllNotificationsReadOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/MarkAllNotificationsReadOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/MarkAllNotificationsReadDTO"
+      required:
+        - data
+      type: object
+    MarkNotificationReadDTO:
+      additionalProperties: false
+      properties:
+        notification:
+          $ref: "#/components/schemas/NotificationDTO"
+        unreadCount:
+          format: int32
+          type: integer
+      required:
+        - notification
+        - unreadCount
+      type: object
+    MarkNotificationReadOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/MarkNotificationReadOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/MarkNotificationReadDTO"
+      required:
+        - data
       type: object
     MeOutputBody:
       additionalProperties: false
@@ -936,6 +1017,115 @@ components:
           type: string
       required:
         - system
+      type: object
+    NotificationActorDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type: string
+        displayName:
+          type: string
+        id:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+      type: object
+    NotificationDTO:
+      additionalProperties: false
+      properties:
+        actor:
+          $ref: "#/components/schemas/NotificationActorDTO"
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        metadata:
+          $ref: "#/components/schemas/NotificationMetadataDTO"
+        readAt:
+          format: date-time
+          type: string
+        targetId:
+          type: string
+        targetType:
+          enum:
+            - poem
+            - comment
+            - user
+            - ai_job
+          type: string
+        type:
+          enum:
+            - poem_liked
+            - comment_created
+            - comment_replied
+            - comment_liked
+            - poem_reposted
+            - user_followed
+            - ai_job_completed
+          type: string
+      required:
+        - id
+        - type
+        - targetType
+        - targetId
+        - metadata
+        - createdAt
+      type: object
+    NotificationMetadataDTO:
+      additionalProperties: false
+      properties:
+        jobType:
+          type: string
+        poemId:
+          type: string
+        poemTitle:
+          type: string
+      type: object
+    NotificationPreferencesDTO:
+      additionalProperties: false
+      properties:
+        aiJobCompleted:
+          type: boolean
+        commentCreated:
+          type: boolean
+        commentLiked:
+          type: boolean
+        commentReplied:
+          type: boolean
+        poemLiked:
+          type: boolean
+        poemReposted:
+          type: boolean
+        userFollowed:
+          type: boolean
+      required:
+        - poemLiked
+        - commentCreated
+        - commentReplied
+        - commentLiked
+        - poemReposted
+        - userFollowed
+        - aiJobCompleted
+      type: object
+    NotificationPreferencesOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/NotificationPreferencesOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/NotificationPreferencesDTO"
+      required:
+        - data
       type: object
     PaginationDTO:
       additionalProperties: false
@@ -1686,6 +1876,33 @@ components:
         - rhymeScheme
         - meter
       type: object
+    SSETicketDTO:
+      additionalProperties: false
+      properties:
+        expiresIn:
+          format: int64
+          type: integer
+        ticket:
+          type: string
+      required:
+        - ticket
+        - expiresIn
+      type: object
+    SSETicketOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SSETicketOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/SSETicketDTO"
+      required:
+        - data
+      type: object
     SearchOutputBody:
       additionalProperties: false
       properties:
@@ -1912,6 +2129,31 @@ components:
         title:
           description: Updated poem title (1-120 chars)
           type: string
+      type: object
+    UpdatePreferencesInput:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdatePreferencesInput.json
+          format: uri
+          readOnly: true
+          type: string
+        aiJobCompleted:
+          type: boolean
+        commentCreated:
+          type: boolean
+        commentLiked:
+          type: boolean
+        commentReplied:
+          type: boolean
+        poemLiked:
+          type: boolean
+        poemReposted:
+          type: boolean
+        userFollowed:
+          type: boolean
       type: object
     UpdateProfileRequestBody:
       additionalProperties: false
@@ -2767,6 +3009,25 @@ paths:
       summary: Discover active and emerging writers
       tags:
         - Discovery
+  /api/v1/events/ticket:
+    post:
+      operationId: events-create-ticket
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SSETicketOutputBody"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Issue a single-use SSE connection ticket
+      tags:
+        - Events
   /api/v1/explore:
     get:
       operationId: discovery-explore
@@ -2976,6 +3237,131 @@ paths:
       summary: Verify uploaded media magic bytes and activate profile media
       tags:
         - Media
+  /api/v1/notifications:
+    get:
+      operationId: notifications-list
+      parameters:
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListNotificationsOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List notifications for the authenticated user
+      tags:
+        - Notifications
+  /api/v1/notifications/preferences:
+    get:
+      operationId: notifications-get-preferences
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get notification preferences
+      tags:
+        - Notifications
+    patch:
+      operationId: notifications-update-preferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePreferencesInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Update notification preferences
+      tags:
+        - Notifications
+  /api/v1/notifications/read-all:
+    post:
+      operationId: notifications-mark-all-read
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkAllNotificationsReadOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Mark all unread notifications as read
+      tags:
+        - Notifications
+  /api/v1/notifications/{notificationId}/read:
+    post:
+      operationId: notifications-mark-read
+      parameters:
+        - description: UUIDv7 notification ID
+          in: path
+          name: notificationId
+          required: true
+          schema:
+            description: UUIDv7 notification ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkNotificationReadOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Mark a notification as read
+      tags:
+        - Notifications
   /api/v1/poems:
     post:
       operationId: poems-create
