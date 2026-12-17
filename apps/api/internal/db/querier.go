@@ -12,6 +12,7 @@ import (
 )
 
 type Querier interface {
+	AcquireUserAIJobLock(ctx context.Context, userID uuid.UUID) error
 	AddPoemToCollection(ctx context.Context, arg AddPoemToCollectionParams) (int32, error)
 	AnonymizeComment(ctx context.Context, id uuid.UUID) error
 	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
@@ -21,6 +22,7 @@ type Querier interface {
 	CheckReportablePoem(ctx context.Context, id uuid.UUID) (bool, error)
 	CheckReportableUser(ctx context.Context, id uuid.UUID) (bool, error)
 	ClaimStalePendingMediaAssets(ctx context.Context, arg ClaimStalePendingMediaAssetsParams) ([]ClaimStalePendingMediaAssetsRow, error)
+	CompleteAIJob(ctx context.Context, arg CompleteAIJobParams) (AiJob, error)
 	ConfirmMediaAsset(ctx context.Context, arg ConfirmMediaAssetParams) (MediaAsset, error)
 	ConsumeActiveAuthTokensByUserPurpose(ctx context.Context, arg ConsumeActiveAuthTokensByUserPurposeParams) error
 	CountActiveLanguagesByCodes(ctx context.Context, codes []string) (int64, error)
@@ -68,6 +70,9 @@ type Querier interface {
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
 	DeleteUserLeafCommentsOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
 	DeleteUserRepliesOnOtherPoemsAndUpdateCounts(ctx context.Context, authorID uuid.NullUUID) error
+	FailAIJob(ctx context.Context, arg FailAIJobParams) (AiJob, error)
+	GetAIJobByID(ctx context.Context, id uuid.UUID) (AiJob, error)
+	GetAIJobByIDForUser(ctx context.Context, arg GetAIJobByIDForUserParams) (AiJob, error)
 	GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetCollectionByIDForUpdate(ctx context.Context, id uuid.UUID) (Collection, error)
 	GetCollectionDetailHeaderByID(ctx context.Context, arg GetCollectionDetailHeaderByIDParams) (GetCollectionDetailHeaderByIDRow, error)
@@ -77,6 +82,7 @@ type Querier interface {
 	GetCommentWithPoemForUpdate(ctx context.Context, arg GetCommentWithPoemForUpdateParams) (GetCommentWithPoemForUpdateRow, error)
 	GetDiscoveryPoemsByIDs(ctx context.Context, arg GetDiscoveryPoemsByIDsParams) ([]GetDiscoveryPoemsByIDsRow, error)
 	GetDiscoveryUsersByIDs(ctx context.Context, arg GetDiscoveryUsersByIDsParams) ([]GetDiscoveryUsersByIDsRow, error)
+	GetFreshPoemAIAnalysis(ctx context.Context, poemID uuid.UUID) (PoemAiAnalysis, error)
 	GetHashtagByNormalizedTag(ctx context.Context, normalizedTag string) (GetHashtagByNormalizedTagRow, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
 	GetMediaAssetByID(ctx context.Context, id uuid.UUID) (MediaAsset, error)
@@ -85,6 +91,8 @@ type Querier interface {
 	GetParentCommentForRead(ctx context.Context, arg GetParentCommentForReadParams) (GetParentCommentForReadRow, error)
 	GetPoemByIDForUpdate(ctx context.Context, id uuid.UUID) (Poem, error)
 	GetPoemDetailByID(ctx context.Context, arg GetPoemDetailByIDParams) (GetPoemDetailByIDRow, error)
+	GetPoemForAIAnalysis(ctx context.Context, arg GetPoemForAIAnalysisParams) (GetPoemForAIAnalysisRow, error)
+	GetPoemForAIWorker(ctx context.Context, id uuid.UUID) (GetPoemForAIWorkerRow, error)
 	GetPoemForCollectionAdd(ctx context.Context, arg GetPoemForCollectionAddParams) (GetPoemForCollectionAddRow, error)
 	GetPoemForSocialAction(ctx context.Context, arg GetPoemForSocialActionParams) (GetPoemForSocialActionRow, error)
 	GetPoemForSocialRead(ctx context.Context, arg GetPoemForSocialReadParams) (GetPoemForSocialReadRow, error)
@@ -99,6 +107,7 @@ type Querier interface {
 	GetUserByIDForShare(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserWithMediaByID(ctx context.Context, id uuid.UUID) (GetUserWithMediaByIDRow, error)
+	HasActiveAIJob(ctx context.Context, userID uuid.UUID) (bool, error)
 	IncrementCollectionPoemsCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementCommentLikesCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementCommentRepliesCount(ctx context.Context, id uuid.UUID) (int32, error)
@@ -108,6 +117,7 @@ type Querier interface {
 	IncrementUserFollowersCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementUserFollowingCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementUserPoemsCount(ctx context.Context, id uuid.UUID) error
+	InsertAIJob(ctx context.Context, arg InsertAIJobParams) (AiJob, error)
 	InsertBlock(ctx context.Context, arg InsertBlockParams) (int32, error)
 	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int32, error)
 	InsertFollow(ctx context.Context, arg InsertFollowParams) (int32, error)
@@ -117,6 +127,7 @@ type Querier interface {
 	InsertRepost(ctx context.Context, arg InsertRepostParams) (int32, error)
 	IsBlockedBetween(ctx context.Context, arg IsBlockedBetweenParams) (bool, error)
 	LinkUserGoogleSub(ctx context.Context, arg LinkUserGoogleSubParams) (User, error)
+	ListAIJobsByUser(ctx context.Context, arg ListAIJobsByUserParams) ([]AiJob, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
 	ListActiveMediaStorageKeysByIDs(ctx context.Context, ids []uuid.UUID) ([]ListActiveMediaStorageKeysByIDsRow, error)
 	ListBlockedUsersByBlocker(ctx context.Context, arg ListBlockedUsersByBlockerParams) ([]ListBlockedUsersByBlockerRow, error)
@@ -146,6 +157,7 @@ type Querier interface {
 	LockUserForCollectionCreate(ctx context.Context, id uuid.UUID) (LockUserForCollectionCreateRow, error)
 	LockUserPoemsForUpdate(ctx context.Context, authorID uuid.UUID) ([]uuid.UUID, error)
 	LockUsersForUpdateByIDs(ctx context.Context, ids []uuid.UUID) ([]LockUsersForUpdateByIDsRow, error)
+	MarkAIJobProcessing(ctx context.Context, id uuid.UUID) (AiJob, error)
 	MarkAllNotificationsRead(ctx context.Context, recipientID uuid.UUID) (int32, error)
 	MarkMediaAssetDeleted(ctx context.Context, id uuid.UUID) error
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (MarkNotificationReadRow, error)
@@ -172,6 +184,7 @@ type Querier interface {
 	UpdateUserUsername(ctx context.Context, arg UpdateUserUsernameParams) (User, error)
 	UpsertHashtag(ctx context.Context, arg UpsertHashtagParams) (UpsertHashtagRow, error)
 	UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)
+	UpsertPoemAIAnalysis(ctx context.Context, arg UpsertPoemAIAnalysisParams) (PoemAiAnalysis, error)
 }
 
 var _ Querier = (*Queries)(nil)

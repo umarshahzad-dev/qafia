@@ -45,6 +45,12 @@ func (noopEnqueuer) EnqueuePasswordResetEmail(context.Context, uuid.UUID, string
 func (noopEnqueuer) EnqueueMediaDeleteKeys(context.Context, []string) error {
 	return nil
 }
+func (noopEnqueuer) EnqueueAIAnalysis(context.Context, uuid.UUID) error {
+	return nil
+}
+func (noopEnqueuer) EnqueueAIGenerate(context.Context, uuid.UUID) error {
+	return nil
+}
 
 func TestValidationHelpers(t *testing.T) {
 	t.Run("ValidateCommentContent normalizes NFC, trims, and checks rune bounds", func(t *testing.T) {

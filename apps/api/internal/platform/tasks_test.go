@@ -304,6 +304,12 @@ func TestAsynqEnqueuerIntegration(t *testing.T) {
 	if err := enqueuer.EnqueueMediaDeleteKeys(ctx, nil); err != nil {
 		t.Fatalf("EnqueueMediaDeleteKeys empty: %v", err)
 	}
+	if err := enqueuer.EnqueueAIAnalysis(ctx, uid); err != nil {
+		t.Fatalf("EnqueueAIAnalysis: %v", err)
+	}
+	if err := enqueuer.EnqueueAIGenerate(ctx, uid); err != nil {
+		t.Fatalf("EnqueueAIGenerate: %v", err)
+	}
 
 	opt, err := asynq.ParseRedisURI(redisURL)
 	if err != nil {
@@ -318,20 +324,78 @@ func TestAsynqEnqueuerIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPendingTasks: %v", err)
 	}
-	if len(pending) != 3 {
-		t.Fatalf("pending tasks = %d, want 3", len(pending))
+	if len(pending) != 5 {
+		t.Fatalf("pending tasks = %d, want 5", len(pending))
 	}
 
-	seenTypes := make(map[string]bool, 3)
+	seenTypes := make(map[string]bool, 5)
 	for _, task := range pending {
 		seenTypes[task.Type] = true
 		if task.MaxRetry != 3 {
 			t.Fatalf("task %s MaxRetry = %d, want 3", task.Type, task.MaxRetry)
 		}
 	}
-	for _, want := range []string{TaskTypeEmailSendVerification, TaskTypeEmailSendPasswordReset, TaskTypeMediaDeleteKeys} {
+	for _, want := range []string{
+		TaskTypeEmailSendVerification,
+		TaskTypeEmailSendPasswordReset,
+		TaskTypeMediaDeleteKeys,
+		TaskTypeAIAnalysis,
+		TaskTypeAIGenerate,
+	} {
 		if !seenTypes[want] {
 			t.Fatalf("missing pending task type %s in %+v", want, seenTypes)
 		}
 	}
+}
+
+func TestWorkerRetryDelayAndAIHandlers(t *testing.T) {
+	t.Run("AI tasks use 5s 20s 60s backoff", func(t *testing.T) {
+		for _, taskType := range []string{TaskTypeAIAnalysis, TaskTypeAIGenerate} {
+			task := asynq.NewTask(taskType, []byte(`{}`))
+			if got := WorkerRetryDelay(0, errors.New("temp"), task); got != 5*time.Second {
+				t.Fatalf("%s n=0 delay = %v, want 5s", taskType, got)
+			}
+			if got := WorkerRetryDelay(1, errors.New("temp"), task); got != 20*time.Second {
+				t.Fatalf("%s n=1 delay = %v, want 20s", taskType, got)
+			}
+			if got := WorkerRetryDelay(2, errors.New("temp"), task); got != 60*time.Second {
+				t.Fatalf("%s n=2 delay = %v, want 60s", taskType, got)
+			}
+		}
+	})
+
+	t.Run("AI task handlers dispatch jobID and SkipRetry malformed payloads", func(t *testing.T) {
+		wantID := uuid.New()
+		var gotAnalysis, gotGenerate uuid.UUID
+		mux := NewWorkerMuxWithHandlers("https://qafia.app", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			AIAnalysisHandler: func(_ context.Context, jobID uuid.UUID) error {
+				gotAnalysis = jobID
+				return nil
+			},
+			AIGenerateHandler: func(_ context.Context, jobID uuid.UUID) error {
+				gotGenerate = jobID
+				return nil
+			},
+		}, NewLogger(nil))
+
+		payload, _ := json.Marshal(AIJobTaskPayload{JobID: wantID})
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeAIAnalysis, payload)); err != nil {
+			t.Fatalf("ProcessTask analysis: %v", err)
+		}
+		if gotAnalysis != wantID {
+			t.Fatalf("analysis jobID = %s, want %s", gotAnalysis, wantID)
+		}
+
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeAIGenerate, payload)); err != nil {
+			t.Fatalf("ProcessTask generate: %v", err)
+		}
+		if gotGenerate != wantID {
+			t.Fatalf("generate jobID = %s, want %s", gotGenerate, wantID)
+		}
+
+		badErr := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeAIAnalysis, []byte(`{bad`)))
+		if !errors.Is(badErr, asynq.SkipRetry) {
+			t.Fatalf("malformed payload error = %v, want SkipRetry", badErr)
+		}
+	})
 }

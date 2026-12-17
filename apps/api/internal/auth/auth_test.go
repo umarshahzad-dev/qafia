@@ -1797,6 +1797,18 @@ func (f *fakeTaskEnqueuer) EnqueueMediaDeleteKeys(_ context.Context, keys []stri
 	return nil
 }
 
+func (f *fakeTaskEnqueuer) EnqueueAIAnalysis(_ context.Context, _ uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.err
+}
+
+func (f *fakeTaskEnqueuer) EnqueueAIGenerate(_ context.Context, _ uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.err
+}
+
 type fakeGoogleVerifier struct {
 	mu     sync.Mutex
 	tokens map[string]auth.GoogleClaims

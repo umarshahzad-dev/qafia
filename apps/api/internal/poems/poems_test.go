@@ -43,6 +43,12 @@ func (noopEnqueuer) EnqueuePasswordResetEmail(context.Context, uuid.UUID, string
 func (noopEnqueuer) EnqueueMediaDeleteKeys(context.Context, []string) error {
 	return nil
 }
+func (noopEnqueuer) EnqueueAIAnalysis(context.Context, uuid.UUID) error {
+	return nil
+}
+func (noopEnqueuer) EnqueueAIGenerate(context.Context, uuid.UUID) error {
+	return nil
+}
 
 func TestCursorHelpers(t *testing.T) {
 	now := time.Date(2026, 12, 16, 10, 30, 45, 123456789, time.UTC)

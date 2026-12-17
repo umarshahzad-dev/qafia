@@ -28,9 +28,15 @@ const (
 	TaskTypeDiscoveryRefreshTrending = "discovery:refresh_trending"
 	// TaskTypeNotificationsCleanup deletes notification rows older than 90 days.
 	TaskTypeNotificationsCleanup = "notifications:cleanup_old"
+	// TaskTypeAIAnalysis runs an asynchronous Gemini literary analysis job.
+	TaskTypeAIAnalysis = "ai:analysis"
+	// TaskTypeAIGenerate runs an asynchronous Gemini poetry draft generation job.
+	TaskTypeAIGenerate = "ai:generate"
 
 	defaultTaskMaxRetry = 3
 	defaultTaskTimeout  = 30 * time.Second
+	aiTaskMaxRetry      = 3
+	aiTaskTimeout       = 45 * time.Second
 )
 
 // EmailVerificationPayload holds the task payload for email:send_verification.
@@ -52,11 +58,18 @@ type MediaDeleteKeysPayload struct {
 	Keys []string `json:"keys"`
 }
 
+// AIJobTaskPayload holds the task payload for ai:analysis and ai:generate.
+type AIJobTaskPayload struct {
+	JobID uuid.UUID `json:"jobId"`
+}
+
 // TaskEnqueuer abstracts asynchronous background task submission.
 type TaskEnqueuer interface {
 	EnqueueVerificationEmail(ctx context.Context, userID uuid.UUID, email, rawToken string) error
 	EnqueuePasswordResetEmail(ctx context.Context, userID uuid.UUID, email, rawToken string) error
 	EnqueueMediaDeleteKeys(ctx context.Context, keys []string) error
+	EnqueueAIAnalysis(ctx context.Context, jobID uuid.UUID) error
+	EnqueueAIGenerate(ctx context.Context, jobID uuid.UUID) error
 }
 
 // AsynqEnqueuer enqueues background tasks into Redis via hibiken/asynq.
@@ -111,7 +124,21 @@ func (e *AsynqEnqueuer) EnqueueMediaDeleteKeys(ctx context.Context, keys []strin
 	})
 }
 
+// EnqueueAIAnalysis enqueues an ai:analysis task with 3 retries and a 45s task timeout.
+func (e *AsynqEnqueuer) EnqueueAIAnalysis(ctx context.Context, jobID uuid.UUID) error {
+	return e.enqueueJSONWithOptions(ctx, TaskTypeAIAnalysis, AIJobTaskPayload{JobID: jobID}, asynq.MaxRetry(aiTaskMaxRetry), asynq.Timeout(aiTaskTimeout))
+}
+
+// EnqueueAIGenerate enqueues an ai:generate task with 3 retries and a 45s task timeout.
+func (e *AsynqEnqueuer) EnqueueAIGenerate(ctx context.Context, jobID uuid.UUID) error {
+	return e.enqueueJSONWithOptions(ctx, TaskTypeAIGenerate, AIJobTaskPayload{JobID: jobID}, asynq.MaxRetry(aiTaskMaxRetry), asynq.Timeout(aiTaskTimeout))
+}
+
 func (e *AsynqEnqueuer) enqueueJSON(ctx context.Context, taskType string, payload any) error {
+	return e.enqueueJSONWithOptions(ctx, taskType, payload, asynq.MaxRetry(defaultTaskMaxRetry), asynq.Timeout(defaultTaskTimeout))
+}
+
+func (e *AsynqEnqueuer) enqueueJSONWithOptions(ctx context.Context, taskType string, payload any, opts ...asynq.Option) error {
 	if e == nil || e.client == nil {
 		return errors.New("asynq enqueuer is not initialized")
 	}
@@ -120,10 +147,25 @@ func (e *AsynqEnqueuer) enqueueJSON(ctx context.Context, taskType string, payloa
 		return fmt.Errorf("marshal task %s payload: %w", taskType, err)
 	}
 	task := asynq.NewTask(taskType, raw)
-	if _, err := e.client.EnqueueContext(ctx, task, asynq.MaxRetry(defaultTaskMaxRetry), asynq.Timeout(defaultTaskTimeout)); err != nil {
+	if _, err := e.client.EnqueueContext(ctx, task, opts...); err != nil {
 		return fmt.Errorf("enqueue task %s: %w", taskType, err)
 	}
 	return nil
+}
+
+// WorkerRetryDelay applies exponential backoff (5s, 20s, 60s) for AI tasks and defaults for others.
+func WorkerRetryDelay(n int, err error, t *asynq.Task) time.Duration {
+	if t != nil && (t.Type() == TaskTypeAIAnalysis || t.Type() == TaskTypeAIGenerate) {
+		switch n {
+		case 0:
+			return 5 * time.Second
+		case 1:
+			return 20 * time.Second
+		default:
+			return 60 * time.Second
+		}
+	}
+	return asynq.DefaultRetryDelayFunc(n, err, t)
 }
 
 // OrphanMediaCleaner deletes expired pending and soft-deleted media assets, returning cleaned count.
@@ -135,11 +177,16 @@ type TrendingRefresher func(ctx context.Context) error
 // NotificationsCleaner deletes notification rows older than 90 days, returning deleted count.
 type NotificationsCleaner func(ctx context.Context) (int64, error)
 
+// AIJobHandler processes an asynchronous AI job task.
+type AIJobHandler func(ctx context.Context, jobID uuid.UUID) error
+
 // WorkerHandlers holds optional domain-level task handlers wired into the worker mux.
 type WorkerHandlers struct {
 	OrphanMediaCleaner   OrphanMediaCleaner
 	TrendingRefresher    TrendingRefresher
 	NotificationsCleaner NotificationsCleaner
+	AIAnalysisHandler    AIJobHandler
+	AIGenerateHandler    AIJobHandler
 }
 
 // NewWorkerMux registers all background task handlers on an asynq ServeMux.
@@ -178,6 +225,12 @@ func NewWorkerMuxWithHandlers(
 	})
 	mux.HandleFunc(TaskTypeNotificationsCleanup, func(ctx context.Context, _ *asynq.Task) error {
 		return handleNotificationsCleanupTask(ctx, handlers.NotificationsCleaner, logger)
+	})
+	mux.HandleFunc(TaskTypeAIAnalysis, func(ctx context.Context, t *asynq.Task) error {
+		return handleAIJobTask(ctx, t, handlers.AIAnalysisHandler)
+	})
+	mux.HandleFunc(TaskTypeAIGenerate, func(ctx context.Context, t *asynq.Task) error {
+		return handleAIJobTask(ctx, t, handlers.AIGenerateHandler)
 	})
 	return mux
 }
@@ -344,4 +397,18 @@ func handleNotificationsCleanupTask(
 	}
 	logger.Info("worker_notifications_cleanup_completed", "task_type", TaskTypeNotificationsCleanup, "deleted", deleted)
 	return nil
+}
+
+func handleAIJobTask(ctx context.Context, t *asynq.Task, handler AIJobHandler) error {
+	var p AIJobTaskPayload
+	if err := json.Unmarshal(t.Payload(), &p); err != nil {
+		return fmt.Errorf("decode ai job payload: %w (%w)", err, asynq.SkipRetry)
+	}
+	if p.JobID == uuid.Nil {
+		return fmt.Errorf("invalid ai job id: %w", asynq.SkipRetry)
+	}
+	if handler == nil {
+		return errors.New("ai job handler is not configured")
+	}
+	return handler(ctx, p.JobID)
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/ai"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/discovery"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
@@ -72,9 +73,14 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	orphanCleaner := users.NewOrphanMediaCleaner(queries, s3Client, logger)
 	trendingRefresher := discovery.NewTrendingRefresher(queries, redisClient, logger)
 	notificationsCleaner := notifications.NewRetentionCleaner(queries)
+	sseBroker := platform.NewSSEBroker(redisClient, logger)
+	notifSvc := notifications.NewService(queries, redisClient, sseBroker, cfg.S3PublicBaseURL, logger)
+	aiProvider := ai.NewGeminiProvider(cfg.GeminiAPIKey, cfg.GeminiModel)
+	aiWorker := ai.NewWorker(pool, queries, aiProvider, sseBroker, notifSvc, logger)
 
 	srv := asynq.NewServer(redisOpt, asynq.Config{
-		Concurrency: 10,
+		Concurrency:    10,
+		RetryDelayFunc: platform.WorkerRetryDelay,
 	})
 	mux := platform.NewWorkerMuxWithHandlers(
 		cfg.AppBaseURL,
@@ -84,6 +90,8 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 			OrphanMediaCleaner:   orphanCleaner,
 			TrendingRefresher:    trendingRefresher.RefreshAll,
 			NotificationsCleaner: notificationsCleaner,
+			AIAnalysisHandler:    aiWorker.HandleAnalysisTask,
+			AIGenerateHandler:    aiWorker.HandleGenerateTask,
 		},
 		logger,
 	)
