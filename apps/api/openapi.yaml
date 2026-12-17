@@ -16,6 +16,74 @@ components:
       required:
         - poemId
       type: object
+    AuditLogDTO:
+      additionalProperties: false
+      properties:
+        action:
+          enum:
+            - hide_poem
+            - unhide_poem
+            - hide_comment
+            - unhide_comment
+            - suspend_user
+            - unsuspend_user
+            - resolve_report
+            - dismiss_report
+          type: string
+        admin:
+          $ref: "#/components/schemas/UserRefDTO"
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        reason:
+          type: string
+        reportId:
+          type:
+            - string
+            - "null"
+        targetId:
+          type: string
+        targetType:
+          enum:
+            - poem
+            - comment
+            - user
+            - report
+          type: string
+      required:
+        - id
+        - admin
+        - action
+        - targetType
+        - targetId
+        - reportId
+        - reason
+        - createdAt
+      type: object
+    AuditLogListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AuditLogListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/AuditLogDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
     BlockStateDTO:
       additionalProperties: false
       properties:
@@ -381,6 +449,44 @@ components:
         - username
         - displayName
         - avatarUrl
+      type: object
+    CommentVisibilityDTO:
+      additionalProperties: false
+      properties:
+        authorId:
+          type:
+            - string
+            - "null"
+        commentId:
+          type: string
+        isHidden:
+          type: boolean
+        poemId:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - commentId
+        - poemId
+        - authorId
+        - isHidden
+        - updatedAt
+      type: object
+    CommentVisibilityOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CommentVisibilityOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/CommentVisibilityDTO"
+      required:
+        - data
       type: object
     ConfirmedMediaDTO:
       additionalProperties: false
@@ -1144,6 +1250,59 @@ components:
       required:
         - system
       type: object
+    ModerationReportDTO:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        details:
+          type: string
+        id:
+          type: string
+        reason:
+          type: string
+        reporter:
+          $ref: "#/components/schemas/UserRefDTO"
+        resolutionNote:
+          type: string
+        resolvedAt:
+          format: date-time
+          type:
+            - string
+            - "null"
+        resolvedBy:
+          $ref: "#/components/schemas/UserRefDTO"
+        status:
+          enum:
+            - open
+            - resolved
+            - dismissed
+          type: string
+        target:
+          $ref: "#/components/schemas/ReportTargetDTO"
+        targetId:
+          type: string
+        targetType:
+          enum:
+            - poem
+            - comment
+            - user
+          type: string
+      required:
+        - id
+        - targetType
+        - targetId
+        - reason
+        - details
+        - status
+        - resolutionNote
+        - createdAt
+        - resolvedAt
+        - reporter
+        - resolvedBy
+        - target
+      type: object
     NotificationActorDTO:
       additionalProperties: false
       properties:
@@ -1488,6 +1647,46 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PoemDTO"
+      required:
+        - data
+      type: object
+    PoemVisibilityDTO:
+      additionalProperties: false
+      properties:
+        authorId:
+          type: string
+        authorPoemsCount:
+          format: int32
+          type: integer
+        isHidden:
+          type: boolean
+        poemId:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - poemId
+        - authorId
+        - status
+        - isHidden
+        - authorPoemsCount
+        - updatedAt
+      type: object
+    PoemVisibilityOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PoemVisibilityOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/PoemVisibilityDTO"
       required:
         - data
       type: object
@@ -1866,6 +2065,29 @@ components:
         - ageConfirmed
         - termsAccepted
       type: object
+    ReportCommentTargetDTO:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/UserRefDTO"
+        content:
+          type: string
+        id:
+          type: string
+        isDeletedAuthor:
+          type: boolean
+        isHidden:
+          type: boolean
+        poemId:
+          type: string
+      required:
+        - id
+        - poemId
+        - content
+        - isHidden
+        - isDeletedAuthor
+        - author
+      type: object
     ReportDTO:
       additionalProperties: false
       properties:
@@ -1908,6 +2130,28 @@ components:
         - status
         - createdAt
       type: object
+    ReportListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ReportListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/ModerationReportDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
     ReportOutputBody:
       additionalProperties: false
       properties:
@@ -1922,6 +2166,85 @@ components:
           $ref: "#/components/schemas/ReportDTO"
       required:
         - data
+      type: object
+    ReportOutputBody1:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ReportOutputBody1.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/ModerationReportDTO"
+      required:
+        - data
+      type: object
+    ReportPoemTargetDTO:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/UserRefDTO"
+        contentExcerpt:
+          type: string
+        id:
+          type: string
+        isHidden:
+          type: boolean
+        language:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+      required:
+        - id
+        - title
+        - contentExcerpt
+        - language
+        - status
+        - isHidden
+        - author
+      type: object
+    ReportTargetDTO:
+      additionalProperties: false
+      properties:
+        comment:
+          $ref: "#/components/schemas/ReportCommentTargetDTO"
+        exists:
+          type: boolean
+        poem:
+          $ref: "#/components/schemas/ReportPoemTargetDTO"
+        user:
+          $ref: "#/components/schemas/ReportUserTargetDTO"
+      required:
+        - exists
+      type: object
+    ReportUserTargetDTO:
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+        id:
+          type: string
+        poemsCount:
+          format: int32
+          type: integer
+        role:
+          type: string
+        status:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - role
+        - status
+        - poemsCount
       type: object
     RepostStateDTO:
       additionalProperties: false
@@ -2018,6 +2341,29 @@ components:
       required:
         - token
         - newPassword
+      type: object
+    ResolveReportRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ResolveReportRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        reason:
+          description: Moderation note (1-500 characters)
+          type: string
+        resolution:
+          description: "Resolution outcome: resolved or dismissed"
+          enum:
+            - resolved
+            - dismissed
+          type: string
+      required:
+        - resolution
+        - reason
       type: object
     Result:
       additionalProperties: false
@@ -2157,6 +2503,55 @@ components:
           $ref: "#/components/schemas/SessionDTO"
       required:
         - data
+      type: object
+    SetUserStatusRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetUserStatusRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        reason:
+          description: Moderation reason (1-500 characters)
+          type: string
+        reportId:
+          description: Optional linked report UUIDv7
+          type: string
+        status:
+          description: "Target account status: active or suspended"
+          enum:
+            - active
+            - suspended
+          type: string
+      required:
+        - status
+        - reason
+      type: object
+    SetVisibilityRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetVisibilityRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        isHidden:
+          description: Target visibility state (true to hide, false to unhide)
+          type: boolean
+        reason:
+          description: Moderation reason (1-500 characters)
+          type: string
+        reportId:
+          description: Optional linked report UUIDv7
+          type: string
+      required:
+        - isHidden
+        - reason
       type: object
     TrendingDTO:
       additionalProperties: false
@@ -2384,6 +2779,65 @@ components:
       required:
         - username
       type: object
+    UserRefDTO:
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+        id:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - role
+        - status
+      type: object
+    UserStatusDTO:
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+        status:
+          enum:
+            - active
+            - suspended
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        userId:
+          type: string
+        username:
+          type: string
+      required:
+        - userId
+        - username
+        - role
+        - status
+        - updatedAt
+      type: object
+    UserStatusOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UserStatusOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/UserStatusDTO"
+      required:
+        - data
+      type: object
     UserSummaryDTO:
       additionalProperties: false
       properties:
@@ -2544,6 +2998,232 @@ info:
   version: 1.0.0
 openapi: 3.1.0
 paths:
+  /api/v1/admin/audit-logs:
+    get:
+      operationId: admin-list-audit-logs
+      parameters:
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+        - description: Optional filter by admin action
+          explode: false
+          in: query
+          name: action
+          schema:
+            description: Optional filter by admin action
+            type: string
+        - description: Optional filter by targetType (poem, comment, user, report)
+          explode: false
+          in: query
+          name: targetType
+          schema:
+            description: Optional filter by targetType (poem, comment, user, report)
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List immutable admin moderation audit logs
+      tags:
+        - Admin
+  /api/v1/admin/comments/{commentId}/visibility:
+    post:
+      operationId: admin-set-comment-visibility
+      parameters:
+        - description: UUIDv7 comment ID
+          in: path
+          name: commentId
+          required: true
+          schema:
+            description: UUIDv7 comment ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetVisibilityRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentVisibilityOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Hide or unhide a comment with audit logging
+      tags:
+        - Admin
+  /api/v1/admin/poems/{poemId}/visibility:
+    post:
+      operationId: admin-set-poem-visibility
+      parameters:
+        - description: UUIDv7 poem ID
+          in: path
+          name: poemId
+          required: true
+          schema:
+            description: UUIDv7 poem ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetVisibilityRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemVisibilityOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Hide or unhide a poem with audit logging
+      tags:
+        - Admin
+  /api/v1/admin/reports:
+    get:
+      operationId: admin-list-reports
+      parameters:
+        - description: "Filter by report status: open, resolved, or dismissed"
+          explode: false
+          in: query
+          name: status
+          schema:
+            default: open
+            description: "Filter by report status: open, resolved, or dismissed"
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportListOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: List moderation reports by status
+      tags:
+        - Admin
+  /api/v1/admin/reports/{reportId}/resolve:
+    post:
+      operationId: admin-resolve-report
+      parameters:
+        - description: UUIDv7 report ID
+          in: path
+          name: reportId
+          required: true
+          schema:
+            description: UUIDv7 report ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveReportRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportOutputBody1"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Resolve or dismiss an open moderation report
+      tags:
+        - Admin
+  /api/v1/admin/users/{userId}/status:
+    post:
+      operationId: admin-set-user-status
+      parameters:
+        - description: UUIDv7 user ID
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: UUIDv7 user ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUserStatusRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStatusOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Suspend or unsuspend a user account with session revocation
+      tags:
+        - Admin
   /api/v1/ai/generate:
     post:
       operationId: ai-generate-draft

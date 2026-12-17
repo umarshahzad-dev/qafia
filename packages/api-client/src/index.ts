@@ -59,6 +59,20 @@ export interface AIJobCompletedEvent {
 	status: "completed" | "failed";
 	poemId?: string;
 }
+export type AdminUserRef = components["schemas"]["UserRefDTO"];
+export type AdminReportPoemTarget =
+	components["schemas"]["ReportPoemTargetDTO"];
+export type AdminReportCommentTarget =
+	components["schemas"]["ReportCommentTargetDTO"];
+export type AdminReportUserTarget =
+	components["schemas"]["ReportUserTargetDTO"];
+export type AdminReportTarget = components["schemas"]["ReportTargetDTO"];
+export type AdminReport = components["schemas"]["ModerationReportDTO"];
+export type AdminPoemVisibility = components["schemas"]["PoemVisibilityDTO"];
+export type AdminCommentVisibility =
+	components["schemas"]["CommentVisibilityDTO"];
+export type AdminUserStatus = components["schemas"]["UserStatusDTO"];
+export type AdminAuditLog = components["schemas"]["AuditLogDTO"];
 export type Pagination = components["schemas"]["PaginationDTO"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 export type ApiErrorEnvelope = components["schemas"]["ErrorResponse"];

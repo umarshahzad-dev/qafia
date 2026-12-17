@@ -7,9 +7,160 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const adjustUserPoemsCountForModeration = `-- name: AdjustUserPoemsCountForModeration :one
+UPDATE users
+SET poems_count = GREATEST(poems_count + $1::integer, 0),
+    updated_at  = NOW()
+WHERE id = $2
+RETURNING poems_count
+`
+
+type AdjustUserPoemsCountForModerationParams struct {
+	Delta  int32
+	UserID uuid.UUID
+}
+
+func (q *Queries) AdjustUserPoemsCountForModeration(ctx context.Context, arg AdjustUserPoemsCountForModerationParams) (int32, error) {
+	row := q.db.QueryRow(ctx, adjustUserPoemsCountForModeration, arg.Delta, arg.UserID)
+	var poems_count int32
+	err := row.Scan(&poems_count)
+	return poems_count, err
+}
+
+const getAdminReportByID = `-- name: GetAdminReportByID :one
+SELECT
+    r.id,
+    r.reporter_id,
+    r.target_type,
+    r.target_id,
+    r.reason,
+    r.details,
+    r.status,
+    r.resolved_by,
+    r.resolution_note,
+    r.created_at,
+    r.resolved_at,
+    COALESCE(rep.username, '')::text AS reporter_username,
+    COALESCE(rep.display_name, '')::text AS reporter_display_name,
+    COALESCE(rep.role, '')::text AS reporter_role,
+    COALESCE(rep.status, '')::text AS reporter_status,
+    COALESCE(res.username, '')::text AS resolved_by_username,
+    COALESCE(res.display_name, '')::text AS resolved_by_display_name,
+    COALESCE(res.role, '')::text AS resolved_by_role,
+    COALESCE(res.status, '')::text AS resolved_by_status
+FROM reports r
+LEFT JOIN users rep ON rep.id = r.reporter_id
+LEFT JOIN users res ON res.id = r.resolved_by
+WHERE r.id = $1
+`
+
+type GetAdminReportByIDRow struct {
+	ID                    uuid.UUID
+	ReporterID            uuid.NullUUID
+	TargetType            string
+	TargetID              uuid.UUID
+	Reason                string
+	Details               string
+	Status                string
+	ResolvedBy            uuid.NullUUID
+	ResolutionNote        string
+	CreatedAt             time.Time
+	ResolvedAt            *time.Time
+	ReporterUsername      string
+	ReporterDisplayName   string
+	ReporterRole          string
+	ReporterStatus        string
+	ResolvedByUsername    string
+	ResolvedByDisplayName string
+	ResolvedByRole        string
+	ResolvedByStatus      string
+}
+
+func (q *Queries) GetAdminReportByID(ctx context.Context, id uuid.UUID) (GetAdminReportByIDRow, error) {
+	row := q.db.QueryRow(ctx, getAdminReportByID, id)
+	var i GetAdminReportByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReporterID,
+		&i.TargetType,
+		&i.TargetID,
+		&i.Reason,
+		&i.Details,
+		&i.Status,
+		&i.ResolvedBy,
+		&i.ResolutionNote,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+		&i.ReporterUsername,
+		&i.ReporterDisplayName,
+		&i.ReporterRole,
+		&i.ReporterStatus,
+		&i.ResolvedByUsername,
+		&i.ResolvedByDisplayName,
+		&i.ResolvedByRole,
+		&i.ResolvedByStatus,
+	)
+	return i, err
+}
+
+const getCommentByIDForUpdate = `-- name: GetCommentByIDForUpdate :one
+SELECT id, poem_id, author_id, parent_id, reply_to_user_id, content, is_deleted_author, is_hidden, likes_count, replies_count, created_at, updated_at
+FROM comments
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetCommentByIDForUpdate(ctx context.Context, id uuid.UUID) (Comment, error) {
+	row := q.db.QueryRow(ctx, getCommentByIDForUpdate, id)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PoemID,
+		&i.AuthorID,
+		&i.ParentID,
+		&i.ReplyToUserID,
+		&i.Content,
+		&i.IsDeletedAuthor,
+		&i.IsHidden,
+		&i.LikesCount,
+		&i.RepliesCount,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getReportByIDForUpdate = `-- name: GetReportByIDForUpdate :one
+SELECT id, reporter_id, target_type, target_id, reason, details, status, resolved_by, resolution_note, created_at, resolved_at
+FROM reports
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetReportByIDForUpdate(ctx context.Context, id uuid.UUID) (Report, error) {
+	row := q.db.QueryRow(ctx, getReportByIDForUpdate, id)
+	var i Report
+	err := row.Scan(
+		&i.ID,
+		&i.ReporterID,
+		&i.TargetType,
+		&i.TargetID,
+		&i.Reason,
+		&i.Details,
+		&i.Status,
+		&i.ResolvedBy,
+		&i.ResolutionNote,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+	)
+	return i, err
+}
 
 const getUserByEmailForPromotion = `-- name: GetUserByEmailForPromotion :one
 SELECT id, email, username, role, email_verified
@@ -38,6 +189,537 @@ func (q *Queries) GetUserByEmailForPromotion(ctx context.Context, email string) 
 	return i, err
 }
 
+const getUserPoemsCount = `-- name: GetUserPoemsCount :one
+SELECT poems_count
+FROM users
+WHERE id = $1
+`
+
+func (q *Queries) GetUserPoemsCount(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, getUserPoemsCount, id)
+	var poems_count int32
+	err := row.Scan(&poems_count)
+	return poems_count, err
+}
+
+const insertAdminAuditLog = `-- name: InsertAdminAuditLog :one
+INSERT INTO admin_audit_logs (
+    id,
+    admin_id,
+    action,
+    target_type,
+    target_id,
+    report_id,
+    reason
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7
+)
+RETURNING id, admin_id, action, target_type, target_id, report_id, reason, created_at
+`
+
+type InsertAdminAuditLogParams struct {
+	ID         uuid.UUID
+	AdminID    uuid.NullUUID
+	Action     string
+	TargetType string
+	TargetID   uuid.UUID
+	ReportID   uuid.NullUUID
+	Reason     string
+}
+
+func (q *Queries) InsertAdminAuditLog(ctx context.Context, arg InsertAdminAuditLogParams) (AdminAuditLog, error) {
+	row := q.db.QueryRow(ctx, insertAdminAuditLog,
+		arg.ID,
+		arg.AdminID,
+		arg.Action,
+		arg.TargetType,
+		arg.TargetID,
+		arg.ReportID,
+		arg.Reason,
+	)
+	var i AdminAuditLog
+	err := row.Scan(
+		&i.ID,
+		&i.AdminID,
+		&i.Action,
+		&i.TargetType,
+		&i.TargetID,
+		&i.ReportID,
+		&i.Reason,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listAdminAuditLogs = `-- name: ListAdminAuditLogs :many
+SELECT
+    a.id,
+    a.admin_id,
+    a.action,
+    a.target_type,
+    a.target_id,
+    a.report_id,
+    a.reason,
+    a.created_at,
+    COALESCE(u.username, '')::text AS admin_username,
+    COALESCE(u.display_name, '')::text AS admin_display_name,
+    COALESCE(u.role, '')::text AS admin_role,
+    COALESCE(u.status, '')::text AS admin_status
+FROM admin_audit_logs a
+LEFT JOIN users u ON u.id = a.admin_id
+WHERE ($1::text IS NULL OR a.action = $1::text)
+  AND ($2::text IS NULL OR a.target_type = $2::text)
+  AND (
+      $3::timestamptz IS NULL
+      OR (a.created_at, a.id) < ($3::timestamptz, $4::uuid)
+  )
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $5
+`
+
+type ListAdminAuditLogsParams struct {
+	Action     pgtype.Text
+	TargetType pgtype.Text
+	CursorTs   *time.Time
+	CursorID   uuid.NullUUID
+	PageLimit  int32
+}
+
+type ListAdminAuditLogsRow struct {
+	ID               uuid.UUID
+	AdminID          uuid.NullUUID
+	Action           string
+	TargetType       string
+	TargetID         uuid.UUID
+	ReportID         uuid.NullUUID
+	Reason           string
+	CreatedAt        time.Time
+	AdminUsername    string
+	AdminDisplayName string
+	AdminRole        string
+	AdminStatus      string
+}
+
+func (q *Queries) ListAdminAuditLogs(ctx context.Context, arg ListAdminAuditLogsParams) ([]ListAdminAuditLogsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminAuditLogs,
+		arg.Action,
+		arg.TargetType,
+		arg.CursorTs,
+		arg.CursorID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminAuditLogsRow{}
+	for rows.Next() {
+		var i ListAdminAuditLogsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AdminID,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.ReportID,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.AdminUsername,
+			&i.AdminDisplayName,
+			&i.AdminRole,
+			&i.AdminStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminCommentTargetsByIDs = `-- name: ListAdminCommentTargetsByIDs :many
+SELECT
+    c.id,
+    c.poem_id,
+    c.author_id,
+    c.content,
+    c.is_hidden,
+    c.is_deleted_author,
+    COALESCE(u.username, '')::text AS author_username,
+    COALESCE(u.display_name, '')::text AS author_display_name,
+    COALESCE(u.role, '')::text AS author_role,
+    COALESCE(u.status, '')::text AS author_status
+FROM comments c
+LEFT JOIN users u ON u.id = c.author_id
+WHERE c.id = ANY($1::uuid[])
+`
+
+type ListAdminCommentTargetsByIDsRow struct {
+	ID                uuid.UUID
+	PoemID            uuid.UUID
+	AuthorID          uuid.NullUUID
+	Content           string
+	IsHidden          bool
+	IsDeletedAuthor   bool
+	AuthorUsername    string
+	AuthorDisplayName string
+	AuthorRole        string
+	AuthorStatus      string
+}
+
+func (q *Queries) ListAdminCommentTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminCommentTargetsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminCommentTargetsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminCommentTargetsByIDsRow{}
+	for rows.Next() {
+		var i ListAdminCommentTargetsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PoemID,
+			&i.AuthorID,
+			&i.Content,
+			&i.IsHidden,
+			&i.IsDeletedAuthor,
+			&i.AuthorUsername,
+			&i.AuthorDisplayName,
+			&i.AuthorRole,
+			&i.AuthorStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminPoemTargetsByIDs = `-- name: ListAdminPoemTargetsByIDs :many
+SELECT
+    p.id,
+    p.author_id,
+    p.title,
+    p.content,
+    p.language,
+    p.status,
+    p.is_hidden,
+    u.username AS author_username,
+    u.display_name AS author_display_name,
+    u.role AS author_role,
+    u.status AS author_status
+FROM poems p
+JOIN users u ON u.id = p.author_id
+WHERE p.id = ANY($1::uuid[])
+`
+
+type ListAdminPoemTargetsByIDsRow struct {
+	ID                uuid.UUID
+	AuthorID          uuid.UUID
+	Title             string
+	Content           string
+	Language          string
+	Status            string
+	IsHidden          bool
+	AuthorUsername    string
+	AuthorDisplayName string
+	AuthorRole        string
+	AuthorStatus      string
+}
+
+func (q *Queries) ListAdminPoemTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminPoemTargetsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPoemTargetsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminPoemTargetsByIDsRow{}
+	for rows.Next() {
+		var i ListAdminPoemTargetsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Title,
+			&i.Content,
+			&i.Language,
+			&i.Status,
+			&i.IsHidden,
+			&i.AuthorUsername,
+			&i.AuthorDisplayName,
+			&i.AuthorRole,
+			&i.AuthorStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminReportsClosed = `-- name: ListAdminReportsClosed :many
+SELECT
+    r.id,
+    r.reporter_id,
+    r.target_type,
+    r.target_id,
+    r.reason,
+    r.details,
+    r.status,
+    r.resolved_by,
+    r.resolution_note,
+    r.created_at,
+    r.resolved_at,
+    COALESCE(rep.username, '')::text AS reporter_username,
+    COALESCE(rep.display_name, '')::text AS reporter_display_name,
+    COALESCE(rep.role, '')::text AS reporter_role,
+    COALESCE(rep.status, '')::text AS reporter_status,
+    COALESCE(res.username, '')::text AS resolved_by_username,
+    COALESCE(res.display_name, '')::text AS resolved_by_display_name,
+    COALESCE(res.role, '')::text AS resolved_by_role,
+    COALESCE(res.status, '')::text AS resolved_by_status
+FROM reports r
+LEFT JOIN users rep ON rep.id = r.reporter_id
+LEFT JOIN users res ON res.id = r.resolved_by
+WHERE r.status = $1::text
+  AND (
+      $2::timestamptz IS NULL
+      OR (COALESCE(r.resolved_at, r.created_at), r.id) < ($2::timestamptz, $3::uuid)
+  )
+ORDER BY COALESCE(r.resolved_at, r.created_at) DESC, r.id DESC
+LIMIT $4
+`
+
+type ListAdminReportsClosedParams struct {
+	Status    string
+	CursorTs  *time.Time
+	CursorID  uuid.NullUUID
+	PageLimit int32
+}
+
+type ListAdminReportsClosedRow struct {
+	ID                    uuid.UUID
+	ReporterID            uuid.NullUUID
+	TargetType            string
+	TargetID              uuid.UUID
+	Reason                string
+	Details               string
+	Status                string
+	ResolvedBy            uuid.NullUUID
+	ResolutionNote        string
+	CreatedAt             time.Time
+	ResolvedAt            *time.Time
+	ReporterUsername      string
+	ReporterDisplayName   string
+	ReporterRole          string
+	ReporterStatus        string
+	ResolvedByUsername    string
+	ResolvedByDisplayName string
+	ResolvedByRole        string
+	ResolvedByStatus      string
+}
+
+func (q *Queries) ListAdminReportsClosed(ctx context.Context, arg ListAdminReportsClosedParams) ([]ListAdminReportsClosedRow, error) {
+	rows, err := q.db.Query(ctx, listAdminReportsClosed,
+		arg.Status,
+		arg.CursorTs,
+		arg.CursorID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminReportsClosedRow{}
+	for rows.Next() {
+		var i ListAdminReportsClosedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReporterID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Reason,
+			&i.Details,
+			&i.Status,
+			&i.ResolvedBy,
+			&i.ResolutionNote,
+			&i.CreatedAt,
+			&i.ResolvedAt,
+			&i.ReporterUsername,
+			&i.ReporterDisplayName,
+			&i.ReporterRole,
+			&i.ReporterStatus,
+			&i.ResolvedByUsername,
+			&i.ResolvedByDisplayName,
+			&i.ResolvedByRole,
+			&i.ResolvedByStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminReportsOpen = `-- name: ListAdminReportsOpen :many
+SELECT
+    r.id,
+    r.reporter_id,
+    r.target_type,
+    r.target_id,
+    r.reason,
+    r.details,
+    r.status,
+    r.resolved_by,
+    r.resolution_note,
+    r.created_at,
+    r.resolved_at,
+    COALESCE(rep.username, '')::text AS reporter_username,
+    COALESCE(rep.display_name, '')::text AS reporter_display_name,
+    COALESCE(rep.role, '')::text AS reporter_role,
+    COALESCE(rep.status, '')::text AS reporter_status,
+    COALESCE(res.username, '')::text AS resolved_by_username,
+    COALESCE(res.display_name, '')::text AS resolved_by_display_name,
+    COALESCE(res.role, '')::text AS resolved_by_role,
+    COALESCE(res.status, '')::text AS resolved_by_status
+FROM reports r
+LEFT JOIN users rep ON rep.id = r.reporter_id
+LEFT JOIN users res ON res.id = r.resolved_by
+WHERE r.status = 'open'
+  AND (
+      $1::timestamptz IS NULL
+      OR (r.created_at, r.id) > ($1::timestamptz, $2::uuid)
+  )
+ORDER BY r.created_at ASC, r.id ASC
+LIMIT $3
+`
+
+type ListAdminReportsOpenParams struct {
+	CursorTs  *time.Time
+	CursorID  uuid.NullUUID
+	PageLimit int32
+}
+
+type ListAdminReportsOpenRow struct {
+	ID                    uuid.UUID
+	ReporterID            uuid.NullUUID
+	TargetType            string
+	TargetID              uuid.UUID
+	Reason                string
+	Details               string
+	Status                string
+	ResolvedBy            uuid.NullUUID
+	ResolutionNote        string
+	CreatedAt             time.Time
+	ResolvedAt            *time.Time
+	ReporterUsername      string
+	ReporterDisplayName   string
+	ReporterRole          string
+	ReporterStatus        string
+	ResolvedByUsername    string
+	ResolvedByDisplayName string
+	ResolvedByRole        string
+	ResolvedByStatus      string
+}
+
+func (q *Queries) ListAdminReportsOpen(ctx context.Context, arg ListAdminReportsOpenParams) ([]ListAdminReportsOpenRow, error) {
+	rows, err := q.db.Query(ctx, listAdminReportsOpen, arg.CursorTs, arg.CursorID, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminReportsOpenRow{}
+	for rows.Next() {
+		var i ListAdminReportsOpenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReporterID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Reason,
+			&i.Details,
+			&i.Status,
+			&i.ResolvedBy,
+			&i.ResolutionNote,
+			&i.CreatedAt,
+			&i.ResolvedAt,
+			&i.ReporterUsername,
+			&i.ReporterDisplayName,
+			&i.ReporterRole,
+			&i.ReporterStatus,
+			&i.ResolvedByUsername,
+			&i.ResolvedByDisplayName,
+			&i.ResolvedByRole,
+			&i.ResolvedByStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminUserTargetsByIDs = `-- name: ListAdminUserTargetsByIDs :many
+SELECT
+    u.id,
+    u.username,
+    u.display_name,
+    u.role,
+    u.status,
+    u.poems_count
+FROM users u
+WHERE u.id = ANY($1::uuid[])
+`
+
+type ListAdminUserTargetsByIDsRow struct {
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	Role        string
+	Status      string
+	PoemsCount  int32
+}
+
+func (q *Queries) ListAdminUserTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminUserTargetsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminUserTargetsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminUserTargetsByIDsRow{}
+	for rows.Next() {
+		var i ListAdminUserTargetsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.Role,
+			&i.Status,
+			&i.PoemsCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const promoteUserToAdmin = `-- name: PromoteUserToAdmin :one
 UPDATE users
 SET role = 'admin', updated_at = NOW()
@@ -60,6 +742,183 @@ func (q *Queries) PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (Promote
 		&i.Email,
 		&i.Username,
 		&i.Role,
+	)
+	return i, err
+}
+
+const reportExistsByID = `-- name: ReportExistsByID :one
+SELECT EXISTS (
+    SELECT 1
+    FROM reports
+    WHERE id = $1
+)::boolean AS exists
+`
+
+func (q *Queries) ReportExistsByID(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, reportExistsByID, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const resolveReport = `-- name: ResolveReport :one
+UPDATE reports
+SET status          = $2,
+    resolved_by     = $3,
+    resolution_note = $4,
+    resolved_at     = $5
+WHERE id = $1
+RETURNING id, reporter_id, target_type, target_id, reason, details, status, resolved_by, resolution_note, created_at, resolved_at
+`
+
+type ResolveReportParams struct {
+	ID             uuid.UUID
+	Status         string
+	ResolvedBy     uuid.NullUUID
+	ResolutionNote string
+	ResolvedAt     *time.Time
+}
+
+func (q *Queries) ResolveReport(ctx context.Context, arg ResolveReportParams) (Report, error) {
+	row := q.db.QueryRow(ctx, resolveReport,
+		arg.ID,
+		arg.Status,
+		arg.ResolvedBy,
+		arg.ResolutionNote,
+		arg.ResolvedAt,
+	)
+	var i Report
+	err := row.Scan(
+		&i.ID,
+		&i.ReporterID,
+		&i.TargetType,
+		&i.TargetID,
+		&i.Reason,
+		&i.Details,
+		&i.Status,
+		&i.ResolvedBy,
+		&i.ResolutionNote,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+	)
+	return i, err
+}
+
+const setCommentHidden = `-- name: SetCommentHidden :one
+UPDATE comments
+SET is_hidden  = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, poem_id, author_id, parent_id, reply_to_user_id, content, is_deleted_author, is_hidden, likes_count, replies_count, created_at, updated_at
+`
+
+type SetCommentHiddenParams struct {
+	ID       uuid.UUID
+	IsHidden bool
+}
+
+func (q *Queries) SetCommentHidden(ctx context.Context, arg SetCommentHiddenParams) (Comment, error) {
+	row := q.db.QueryRow(ctx, setCommentHidden, arg.ID, arg.IsHidden)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PoemID,
+		&i.AuthorID,
+		&i.ParentID,
+		&i.ReplyToUserID,
+		&i.Content,
+		&i.IsDeletedAuthor,
+		&i.IsHidden,
+		&i.LikesCount,
+		&i.RepliesCount,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setPoemHidden = `-- name: SetPoemHidden :one
+UPDATE poems
+SET is_hidden  = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, author_id, title, content, language, secondary_languages, status, is_hidden, prosody_result, search_text, search_vector, likes_count, comments_count, reposts_count, published_at, created_at, updated_at
+`
+
+type SetPoemHiddenParams struct {
+	ID       uuid.UUID
+	IsHidden bool
+}
+
+func (q *Queries) SetPoemHidden(ctx context.Context, arg SetPoemHiddenParams) (Poem, error) {
+	row := q.db.QueryRow(ctx, setPoemHidden, arg.ID, arg.IsHidden)
+	var i Poem
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.Title,
+		&i.Content,
+		&i.Language,
+		&i.SecondaryLanguages,
+		&i.Status,
+		&i.IsHidden,
+		&i.ProsodyResult,
+		&i.SearchText,
+		&i.SearchVector,
+		&i.LikesCount,
+		&i.CommentsCount,
+		&i.RepostsCount,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setUserStatus = `-- name: SetUserStatus :one
+UPDATE users
+SET status        = $1::text,
+    token_version = CASE WHEN $1::text = 'suspended' THEN token_version + 1 ELSE token_version END,
+    updated_at    = NOW()
+WHERE id = $2
+RETURNING id, email, username, display_name, password_hash, google_sub, role, status, email_verified, age_confirmed_at, terms_accepted_at, bio, location, influences, avatar_media_id, cover_media_id, theme, interface_language, primary_language, selected_languages, followers_count, following_count, poems_count, token_version, created_at, updated_at
+`
+
+type SetUserStatusParams struct {
+	Status string
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserStatus, arg.Status, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.GoogleSub,
+		&i.Role,
+		&i.Status,
+		&i.EmailVerified,
+		&i.AgeConfirmedAt,
+		&i.TermsAcceptedAt,
+		&i.Bio,
+		&i.Location,
+		&i.Influences,
+		&i.AvatarMediaID,
+		&i.CoverMediaID,
+		&i.Theme,
+		&i.InterfaceLanguage,
+		&i.PrimaryLanguage,
+		&i.SelectedLanguages,
+		&i.FollowersCount,
+		&i.FollowingCount,
+		&i.PoemsCount,
+		&i.TokenVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
