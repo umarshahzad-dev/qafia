@@ -14,6 +14,7 @@ import {
 	useState,
 } from "react";
 import { AuthProvider } from "./auth";
+import { SSEProvider } from "./sse";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -142,6 +143,8 @@ export interface AppProvidersProps {
 	apiClient?: ApiClient;
 	initialSession?: Session | null;
 	skipInitialRefresh?: boolean;
+	disableSSE?: boolean;
+	apiBaseUrl?: string;
 }
 
 export function AppProviders({
@@ -150,6 +153,8 @@ export function AppProviders({
 	apiClient,
 	initialSession,
 	skipInitialRefresh = false,
+	disableSSE = false,
+	apiBaseUrl,
 }: AppProvidersProps) {
 	const [defaultQueryClient] = useState(createDefaultQueryClient);
 	const resolvedQueryClient = queryClient ?? defaultQueryClient;
@@ -158,10 +163,12 @@ export function AppProviders({
 		() =>
 			apiClient ??
 			createApiClient(
-				import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1",
+				apiBaseUrl ??
+					import.meta.env.VITE_API_BASE_URL ??
+					"http://localhost:8080/api/v1",
 				{ credentials: "include" },
 			),
-		[apiClient],
+		[apiClient, apiBaseUrl],
 	);
 
 	return (
@@ -172,7 +179,9 @@ export function AppProviders({
 						initialSession={initialSession}
 						skipInitialRefresh={skipInitialRefresh}
 					>
-						{children}
+						<SSEProvider disableSSE={disableSSE} apiBaseUrl={apiBaseUrl}>
+							{children}
+						</SSEProvider>
 					</AuthProvider>
 				</ApiClientContext.Provider>
 			</QueryClientProvider>

@@ -29,6 +29,7 @@ import {
 	type SocialGateReason,
 	checkVerifiedActionGate,
 } from "../social/socialUtils";
+import { AIAnalysisPanel } from "./AIAnalysisPanel";
 import { ProsodyPanel } from "./ProsodyPanel";
 import { ShareCardModal } from "./ShareCardModal";
 
@@ -604,6 +605,8 @@ export function PoemReaderPage() {
 			</article>
 
 			<ProsodyPanel prosody={poem.prosodyResult} />
+
+			<AIAnalysisPanel poem={poem} />
 
 			{poem.status === "published" && (
 				<CommentsSection

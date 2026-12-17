@@ -15,12 +15,14 @@ import {
 } from "../auth/AuthPrimitives";
 import { AccountSecurityTab } from "./AccountSecurityTab";
 import { BlockedUsersTab } from "./BlockedUsersTab";
+import { NotificationsTab } from "./NotificationsTab";
 import { ProfileMediaTab } from "./ProfileMediaTab";
 
 type SettingsTabKey =
 	| "profile"
 	| "languages"
 	| "security"
+	| "notifications"
 	| "blocked"
 	| "appearance";
 
@@ -28,6 +30,7 @@ const SETTINGS_TABS: readonly { key: SettingsTabKey; label: string }[] = [
 	{ key: "profile", label: "Profile & Media" },
 	{ key: "languages", label: "Languages" },
 	{ key: "security", label: "Account & Security" },
+	{ key: "notifications", label: "Notifications" },
 	{ key: "blocked", label: "Blocked Users" },
 	{ key: "appearance", label: "Appearance" },
 ];
@@ -58,6 +61,7 @@ function resolveSettingsTab(raw: string | null): SettingsTabKey {
 	switch (raw) {
 		case "languages":
 		case "security":
+		case "notifications":
 		case "blocked":
 		case "appearance":
 			return raw;
@@ -372,6 +376,7 @@ export function SettingsPage({
 						onMockDeleteGoogleCredential={onMockDeleteGoogleCredential}
 					/>
 				)}
+				{activeTab === "notifications" && <NotificationsTab />}
 				{activeTab === "blocked" && <BlockedUsersTab />}
 				{activeTab === "appearance" && <AppearanceSettingsTab />}
 			</div>
