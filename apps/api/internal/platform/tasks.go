@@ -24,6 +24,8 @@ const (
 	TaskTypeMediaDeleteKeys = "media:delete_keys"
 	// TaskTypeMediaCleanupOrphans purges expired pending and soft-deleted media assets.
 	TaskTypeMediaCleanupOrphans = "media:cleanup_orphans"
+	// TaskTypeDiscoveryRefreshTrending refreshes 24h per-language trending hashtags and poems in Redis.
+	TaskTypeDiscoveryRefreshTrending = "discovery:refresh_trending"
 
 	defaultTaskMaxRetry = 3
 	defaultTaskTimeout  = 30 * time.Second
@@ -125,9 +127,13 @@ func (e *AsynqEnqueuer) enqueueJSON(ctx context.Context, taskType string, payloa
 // OrphanMediaCleaner deletes expired pending and soft-deleted media assets, returning cleaned count.
 type OrphanMediaCleaner func(ctx context.Context) (int, error)
 
+// TrendingRefresher refreshes cached 24h trending hashtags and poem IDs across active languages.
+type TrendingRefresher func(ctx context.Context) error
+
 // WorkerHandlers holds optional domain-level task handlers wired into the worker mux.
 type WorkerHandlers struct {
 	OrphanMediaCleaner OrphanMediaCleaner
+	TrendingRefresher  TrendingRefresher
 }
 
 // NewWorkerMux registers all background task handlers on an asynq ServeMux.
@@ -160,6 +166,9 @@ func NewWorkerMuxWithHandlers(
 	})
 	mux.HandleFunc(TaskTypeMediaCleanupOrphans, func(ctx context.Context, _ *asynq.Task) error {
 		return handleMediaCleanupOrphansTask(ctx, handlers.OrphanMediaCleaner, logger)
+	})
+	mux.HandleFunc(TaskTypeDiscoveryRefreshTrending, func(ctx context.Context, _ *asynq.Task) error {
+		return handleDiscoveryRefreshTrendingTask(ctx, handlers.TrendingRefresher, logger)
 	})
 	return mux
 }
@@ -292,5 +301,21 @@ func handleMediaCleanupOrphansTask(
 		return err
 	}
 	logger.Info("worker_media_cleanup_orphans_completed", "task_type", TaskTypeMediaCleanupOrphans, "cleaned", cleaned)
+	return nil
+}
+
+func handleDiscoveryRefreshTrendingTask(
+	ctx context.Context,
+	refresher TrendingRefresher,
+	logger *slog.Logger,
+) error {
+	if refresher == nil {
+		return errors.New("trending refresher is not configured")
+	}
+	if err := refresher(ctx); err != nil {
+		logger.Error("worker_discovery_refresh_trending_failed", "task_type", TaskTypeDiscoveryRefreshTrending, "error", err)
+		return err
+	}
+	logger.Info("worker_discovery_refresh_trending_completed", "task_type", TaskTypeDiscoveryRefreshTrending)
 	return nil
 }
