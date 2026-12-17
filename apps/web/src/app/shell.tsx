@@ -28,10 +28,6 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
 	].join(" ");
 }
 
-function disabledNavSlotClass(): string {
-	return "inline-flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted opacity-65";
-}
-
 function mobileNavLinkClass({ isActive }: { isActive: boolean }): string {
 	return [
 		"inline-flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
@@ -269,6 +265,14 @@ export function AppShell() {
 								>
 									Settings
 								</Link>
+								{user.role === "admin" && (
+									<Link
+										to="/admin/reports"
+										className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+									>
+										Admin
+									</Link>
+								)}
 								<button
 									type="button"
 									onClick={() => void logout()}
@@ -359,15 +363,9 @@ export function AppShell() {
 										<span>Settings</span>
 									</NavLink>
 									{user.role === "admin" && (
-										<span
-											aria-disabled="true"
-											className={disabledNavSlotClass()}
-										>
+										<NavLink to="/admin/reports" className={navLinkClass}>
 											<span>Admin</span>
-											<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-												Soon
-											</span>
-										</span>
+										</NavLink>
 									)}
 								</>
 							)}
