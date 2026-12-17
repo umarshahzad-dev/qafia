@@ -331,6 +331,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a single-use SSE connection ticket */
+        post: operations["events-create-ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/explore": {
         parameters: {
             query?: never;
@@ -430,6 +447,75 @@ export interface paths {
         put?: never;
         /** Verify uploaded media magic bytes and activate profile media */
         post: operations["media-confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notifications for the authenticated user */
+        get: operations["notifications-list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get notification preferences */
+        get: operations["notifications-get-preferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update notification preferences */
+        patch: operations["notifications-update-preferences"];
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all unread notifications as read */
+        post: operations["notifications-mark-all-read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a notification as read */
+        post: operations["notifications-mark-read"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1305,6 +1391,18 @@ export interface components {
             readonly $schema?: string;
             data: components["schemas"]["LanguageDTO"][] | null;
         };
+        ListNotificationsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListNotificationsOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["NotificationDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+            /** Format: int32 */
+            unreadCount: number;
+        };
         LoginRequestBody: {
             /**
              * Format: uri
@@ -1316,6 +1414,35 @@ export interface components {
             email: string;
             /** @description Account password */
             password: string;
+        };
+        MarkAllNotificationsReadDTO: {
+            /** Format: int32 */
+            markedCount: number;
+            /** Format: int32 */
+            unreadCount: number;
+        };
+        MarkAllNotificationsReadOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MarkAllNotificationsReadOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["MarkAllNotificationsReadDTO"];
+        };
+        MarkNotificationReadDTO: {
+            notification: components["schemas"]["NotificationDTO"];
+            /** Format: int32 */
+            unreadCount: number;
+        };
+        MarkNotificationReadOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MarkNotificationReadOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["MarkNotificationReadDTO"];
         };
         MeOutputBody: {
             /**
@@ -1334,6 +1461,49 @@ export interface components {
             pattern?: string;
             syllablesPerLine?: number[] | null;
             system: string;
+        };
+        NotificationActorDTO: {
+            avatarUrl?: string;
+            displayName: string;
+            id: string;
+            username: string;
+        };
+        NotificationDTO: {
+            actor?: components["schemas"]["NotificationActorDTO"];
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            metadata: components["schemas"]["NotificationMetadataDTO"];
+            /** Format: date-time */
+            readAt?: string;
+            targetId: string;
+            /** @enum {string} */
+            targetType: "poem" | "comment" | "user" | "ai_job";
+            /** @enum {string} */
+            type: "poem_liked" | "comment_created" | "comment_replied" | "comment_liked" | "poem_reposted" | "user_followed" | "ai_job_completed";
+        };
+        NotificationMetadataDTO: {
+            jobType?: string;
+            poemId?: string;
+            poemTitle?: string;
+        };
+        NotificationPreferencesDTO: {
+            aiJobCompleted: boolean;
+            commentCreated: boolean;
+            commentLiked: boolean;
+            commentReplied: boolean;
+            poemLiked: boolean;
+            poemReposted: boolean;
+            userFollowed: boolean;
+        };
+        NotificationPreferencesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/NotificationPreferencesOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["NotificationPreferencesDTO"];
         };
         PaginationDTO: {
             /** @description Whether additional items exist after this page */
@@ -1664,6 +1834,20 @@ export interface components {
             stanzaCount: number;
             uyakStems?: string[] | null;
         };
+        SSETicketDTO: {
+            /** Format: int64 */
+            expiresIn: number;
+            ticket: string;
+        };
+        SSETicketOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SSETicketOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["SSETicketDTO"];
+        };
         SearchOutputBody: {
             /**
              * Format: uri
@@ -1775,6 +1959,21 @@ export interface components {
             secondaryLanguages?: string[];
             /** @description Updated poem title (1-120 chars) */
             title?: string;
+        };
+        UpdatePreferencesInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdatePreferencesInput.json
+             */
+            readonly $schema?: string;
+            aiJobCompleted?: boolean;
+            commentCreated?: boolean;
+            commentLiked?: boolean;
+            commentReplied?: boolean;
+            poemLiked?: boolean;
+            poemReposted?: boolean;
+            userFollowed?: boolean;
         };
         UpdateProfileRequestBody: {
             /**
@@ -2637,6 +2836,35 @@ export interface operations {
             };
         };
     };
+    "events-create-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSETicketOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "discovery-explore": {
         parameters: {
             query?: {
@@ -2828,6 +3056,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmedMediaOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notifications-list": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListNotificationsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notifications-get-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notifications-update-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePreferencesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notifications-mark-all-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllNotificationsReadOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notifications-mark-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 notification ID */
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkNotificationReadOutputBody"];
                 };
             };
             /** @description Error */

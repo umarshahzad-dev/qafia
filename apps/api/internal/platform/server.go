@@ -45,7 +45,8 @@ type Dependencies struct {
 	Queries     db.Querier
 	Metrics     *Metrics
 	RateLimiter *RateLimiter
-	RegisterV1  func(v1 *huma.Group)
+	RegisterV1    func(v1 *huma.Group)
+	RegisterRawV1 func(r chi.Router)
 }
 
 // LanguageDTO represents an active supported language in API responses.
@@ -90,12 +91,14 @@ func buildRouterAndAPI(deps Dependencies) (huma.API, http.Handler) {
 	router.Use(metrics.Middleware())
 	router.Use(apiV1BodyLimit(maxAPIBodyBytes))
 
-	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
+	notFoundHandler := func(w http.ResponseWriter, r *http.Request) {
 		WriteJSONError(w, r, http.StatusNotFound, CodeNotFound, "Route not found.")
-	})
-	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+	}
+	methodNotAllowedHandler := func(w http.ResponseWriter, r *http.Request) {
 		WriteJSONError(w, r, http.StatusMethodNotAllowed, CodeBadRequest, "Method not allowed.")
-	})
+	}
+	router.NotFound(notFoundHandler)
+	router.MethodNotAllowed(methodNotAllowedHandler)
 
 	router.Get("/healthz", handleHealthz)
 	router.Get("/readyz", handleReadyz(deps.DB, deps.Redis, logger))
@@ -126,6 +129,13 @@ func buildRouterAndAPI(deps Dependencies) (huma.API, http.Handler) {
 	if deps.RegisterV1 != nil {
 		deps.RegisterV1(v1)
 	}
+	if deps.RegisterRawV1 != nil {
+		router.Route("/api/v1", func(r chi.Router) {
+			r.NotFound(notFoundHandler)
+			r.MethodNotAllowed(methodNotAllowedHandler)
+			deps.RegisterRawV1(r)
+		})
+	}
 
 	return api, router
 }
@@ -135,7 +145,7 @@ func apiV1BodyLimit(maxBytes int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		limitedNext := limit(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+			if strings.HasPrefix(r.URL.Path, "/api/v1/") && r.Method != http.MethodGet && r.Method != http.MethodHead {
 				limitedNext.ServeHTTP(w, r)
 				return
 			}

@@ -35,6 +35,17 @@ export type Trending = components["schemas"]["TrendingDTO"];
 export type TrendingHashtag = components["schemas"]["TrendingHashtagDTO"];
 export type WriterSummary = components["schemas"]["WriterSummaryDTO"];
 export type SearchResult = components["schemas"]["SearchResultDTO"];
+export type NotificationActor = components["schemas"]["NotificationActorDTO"];
+export type NotificationMetadata =
+	components["schemas"]["NotificationMetadataDTO"];
+export type Notification = components["schemas"]["NotificationDTO"];
+export type MarkNotificationRead =
+	components["schemas"]["MarkNotificationReadDTO"];
+export type MarkAllNotificationsRead =
+	components["schemas"]["MarkAllNotificationsReadDTO"];
+export type NotificationPreferences =
+	components["schemas"]["NotificationPreferencesDTO"];
+export type SSETicket = components["schemas"]["SSETicketDTO"];
 export type Pagination = components["schemas"]["PaginationDTO"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 export type ApiErrorEnvelope = components["schemas"]["ErrorResponse"];

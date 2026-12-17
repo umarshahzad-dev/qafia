@@ -26,6 +26,8 @@ const (
 	TaskTypeMediaCleanupOrphans = "media:cleanup_orphans"
 	// TaskTypeDiscoveryRefreshTrending refreshes 24h per-language trending hashtags and poems in Redis.
 	TaskTypeDiscoveryRefreshTrending = "discovery:refresh_trending"
+	// TaskTypeNotificationsCleanup deletes notification rows older than 90 days.
+	TaskTypeNotificationsCleanup = "notifications:cleanup_old"
 
 	defaultTaskMaxRetry = 3
 	defaultTaskTimeout  = 30 * time.Second
@@ -130,10 +132,14 @@ type OrphanMediaCleaner func(ctx context.Context) (int, error)
 // TrendingRefresher refreshes cached 24h trending hashtags and poem IDs across active languages.
 type TrendingRefresher func(ctx context.Context) error
 
+// NotificationsCleaner deletes notification rows older than 90 days, returning deleted count.
+type NotificationsCleaner func(ctx context.Context) (int64, error)
+
 // WorkerHandlers holds optional domain-level task handlers wired into the worker mux.
 type WorkerHandlers struct {
-	OrphanMediaCleaner OrphanMediaCleaner
-	TrendingRefresher  TrendingRefresher
+	OrphanMediaCleaner   OrphanMediaCleaner
+	TrendingRefresher    TrendingRefresher
+	NotificationsCleaner NotificationsCleaner
 }
 
 // NewWorkerMux registers all background task handlers on an asynq ServeMux.
@@ -169,6 +175,9 @@ func NewWorkerMuxWithHandlers(
 	})
 	mux.HandleFunc(TaskTypeDiscoveryRefreshTrending, func(ctx context.Context, _ *asynq.Task) error {
 		return handleDiscoveryRefreshTrendingTask(ctx, handlers.TrendingRefresher, logger)
+	})
+	mux.HandleFunc(TaskTypeNotificationsCleanup, func(ctx context.Context, _ *asynq.Task) error {
+		return handleNotificationsCleanupTask(ctx, handlers.NotificationsCleaner, logger)
 	})
 	return mux
 }
@@ -317,5 +326,22 @@ func handleDiscoveryRefreshTrendingTask(
 		return err
 	}
 	logger.Info("worker_discovery_refresh_trending_completed", "task_type", TaskTypeDiscoveryRefreshTrending)
+	return nil
+}
+
+func handleNotificationsCleanupTask(
+	ctx context.Context,
+	cleaner NotificationsCleaner,
+	logger *slog.Logger,
+) error {
+	if cleaner == nil {
+		return errors.New("notifications cleaner is not configured")
+	}
+	deleted, err := cleaner(ctx)
+	if err != nil {
+		logger.Error("worker_notifications_cleanup_failed", "task_type", TaskTypeNotificationsCleanup, "deleted", deleted, "error", err)
+		return err
+	}
+	logger.Info("worker_notifications_cleanup_completed", "task_type", TaskTypeNotificationsCleanup, "deleted", deleted)
 	return nil
 }

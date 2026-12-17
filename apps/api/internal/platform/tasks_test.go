@@ -231,6 +231,36 @@ func TestWorkerMuxMediaCleanupOrphans(t *testing.T) {
 			t.Fatal("expected error for unconfigured trending refresher")
 		}
 	})
+
+	t.Run("notifications cleanup invokes configured handler", func(t *testing.T) {
+		called := false
+		mux := NewWorkerMuxWithHandlers("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			NotificationsCleaner: func(_ context.Context) (int64, error) {
+				called = true
+				return 7, nil
+			},
+		}, NewLogger(nil))
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeNotificationsCleanup, nil)); err != nil {
+			t.Fatalf("ProcessTask: %v", err)
+		}
+		if !called {
+			t.Fatal("expected NotificationsCleaner to be called")
+		}
+
+		unconfigured := NewWorkerMux("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, NewLogger(nil))
+		if err := unconfigured.ProcessTask(context.Background(), asynq.NewTask(TaskTypeNotificationsCleanup, nil)); err == nil {
+			t.Fatal("expected error for unconfigured notifications cleaner")
+		}
+
+		failing := NewWorkerMuxWithHandlers("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			NotificationsCleaner: func(_ context.Context) (int64, error) {
+				return 0, errors.New("cleanup db error")
+			},
+		}, NewLogger(nil))
+		if err := failing.ProcessTask(context.Background(), asynq.NewTask(TaskTypeNotificationsCleanup, nil)); err == nil || !strings.Contains(err.Error(), "cleanup db error") {
+			t.Fatalf("expected cleanup db error, got %v", err)
+		}
+	})
 }
 
 func TestAsynqEnqueuerIntegration(t *testing.T) {

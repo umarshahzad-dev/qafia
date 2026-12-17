@@ -13,6 +13,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/discovery"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
 )
@@ -70,6 +71,7 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	queries := db.New(pool)
 	orphanCleaner := users.NewOrphanMediaCleaner(queries, s3Client, logger)
 	trendingRefresher := discovery.NewTrendingRefresher(queries, redisClient, logger)
+	notificationsCleaner := notifications.NewRetentionCleaner(queries)
 
 	srv := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency: 10,
@@ -79,8 +81,9 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 		mailer,
 		s3Client,
 		platform.WorkerHandlers{
-			OrphanMediaCleaner: orphanCleaner,
-			TrendingRefresher:  trendingRefresher.RefreshAll,
+			OrphanMediaCleaner:   orphanCleaner,
+			TrendingRefresher:    trendingRefresher.RefreshAll,
+			NotificationsCleaner: notificationsCleaner,
 		},
 		logger,
 	)
@@ -103,6 +106,14 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 		asynq.Timeout(2*time.Minute),
 	); err != nil {
 		return fmt.Errorf("register discovery trending refresh cron: %w", err)
+	}
+	if _, err := scheduler.Register(
+		"30 3 * * *",
+		asynq.NewTask(platform.TaskTypeNotificationsCleanup, nil),
+		asynq.MaxRetry(3),
+		asynq.Timeout(5*time.Minute),
+	); err != nil {
+		return fmt.Errorf("register notifications cleanup cron: %w", err)
 	}
 
 	if err := srv.Start(mux); err != nil {
