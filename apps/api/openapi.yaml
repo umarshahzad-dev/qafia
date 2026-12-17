@@ -648,6 +648,25 @@ components:
       required:
         - error
       type: object
+    FeedActorDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        displayName:
+          type: string
+        id:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+      type: object
     FollowStateDTO:
       additionalProperties: false
       properties:
@@ -674,6 +693,48 @@ components:
           $ref: "#/components/schemas/FollowStateDTO"
       required:
         - data
+      type: object
+    FollowingFeedItemDTO:
+      additionalProperties: false
+      properties:
+        activityAt:
+          format: date-time
+          type: string
+        poem:
+          $ref: "#/components/schemas/PoemDTO"
+        repostedBy:
+          $ref: "#/components/schemas/FeedActorDTO"
+        type:
+          enum:
+            - poem
+            - repost
+          type: string
+      required:
+        - type
+        - activityAt
+        - poem
+      type: object
+    FollowingFeedOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/FollowingFeedOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/FollowingFeedItemDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
       type: object
     ForgotPasswordOutputBody:
       additionalProperties: false
@@ -1027,6 +1088,28 @@ components:
         - publishedAt
         - createdAt
         - updatedAt
+      type: object
+    PoemFeedOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PoemFeedOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/PoemDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
       type: object
     PoemListOutputBody:
       additionalProperties: false
@@ -1603,6 +1686,46 @@ components:
         - rhymeScheme
         - meter
       type: object
+    SearchOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SearchOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/SearchResultDTO"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
+      type: object
+    SearchResultDTO:
+      additionalProperties: false
+      properties:
+        hasMoreUsers:
+          type: boolean
+        poems:
+          items:
+            $ref: "#/components/schemas/PoemDTO"
+          type:
+            - array
+            - "null"
+        users:
+          items:
+            $ref: "#/components/schemas/WriterSummaryDTO"
+          type:
+            - array
+            - "null"
+      required:
+        - poems
+        - users
+        - hasMoreUsers
+      type: object
     SessionDTO:
       additionalProperties: false
       properties:
@@ -1630,6 +1753,70 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/SessionDTO"
+      required:
+        - data
+      type: object
+    TrendingDTO:
+      additionalProperties: false
+      properties:
+        computedAt:
+          format: date-time
+          type: string
+        hashtags:
+          items:
+            $ref: "#/components/schemas/TrendingHashtagDTO"
+          type:
+            - array
+            - "null"
+        language:
+          type: string
+        poems:
+          items:
+            $ref: "#/components/schemas/PoemDTO"
+          type:
+            - array
+            - "null"
+        windowHours:
+          format: int32
+          type: integer
+      required:
+        - language
+        - windowHours
+        - computedAt
+        - hashtags
+        - poems
+      type: object
+    TrendingHashtagDTO:
+      additionalProperties: false
+      properties:
+        displayTag:
+          type: string
+        engagementScore:
+          format: int64
+          type: integer
+        normalizedTag:
+          type: string
+        poemCount:
+          format: int32
+          type: integer
+      required:
+        - normalizedTag
+        - displayTag
+        - poemCount
+        - engagementScore
+      type: object
+    TrendingOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/TrendingOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          $ref: "#/components/schemas/TrendingDTO"
       required:
         - data
       type: object
@@ -1858,6 +2045,71 @@ components:
           type: string
       required:
         - token
+      type: object
+    WriterSummaryDTO:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type:
+            - string
+            - "null"
+        bio:
+          type: string
+        displayName:
+          type: string
+        followersCount:
+          format: int32
+          type: integer
+        id:
+          type: string
+        isFollowing:
+          type: boolean
+        poemsCount:
+          format: int32
+          type: integer
+        primaryLanguage:
+          type: string
+        selectedLanguages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        username:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - bio
+        - primaryLanguage
+        - selectedLanguages
+        - poemsCount
+        - followersCount
+        - isFollowing
+      type: object
+    WritersOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/WritersOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          items:
+            $ref: "#/components/schemas/WriterSummaryDTO"
+          type:
+            - array
+            - "null"
+        pagination:
+          $ref: "#/components/schemas/PaginationDTO"
+      required:
+        - data
+        - pagination
       type: object
 info:
   description: Multilingual poetry social platform API
@@ -2472,6 +2724,186 @@ paths:
       summary: List depth-2 replies for a top-level comment
       tags:
         - Comments
+  /api/v1/discover/writers:
+    get:
+      operationId: discovery-writers
+      parameters:
+        - description: Optional ISO 639-1 language filter
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language filter
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WritersOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Discover active and emerging writers
+      tags:
+        - Discovery
+  /api/v1/explore:
+    get:
+      operationId: discovery-explore
+      parameters:
+        - description: Optional ISO 639-1 language filter
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language filter
+            type: string
+        - description: "Optional hashtag filter (leading # allowed)"
+          explode: false
+          in: query
+          name: hashtag
+          schema:
+            description: "Optional hashtag filter (leading # allowed)"
+            type: string
+        - description: "Sort mode: popular or recent"
+          explode: false
+          in: query
+          name: sort
+          schema:
+            default: popular
+            description: "Sort mode: popular or recent"
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemFeedOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Explore poems by language community and hashtag
+      tags:
+        - Discovery
+  /api/v1/feeds/following:
+    get:
+      operationId: feeds-following
+      parameters:
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowingFeedOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get reverse-chronological Following feed
+      tags:
+        - Discovery
+  /api/v1/feeds/for-you:
+    get:
+      operationId: feeds-for-you
+      parameters:
+        - description: Optional ISO 639-1 language filter
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language filter
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoemFeedOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get ranked For You poetry feed
+      tags:
+        - Discovery
   /api/v1/languages:
     get:
       description: Returns active languages ordered by sort_order.
@@ -3034,6 +3466,92 @@ paths:
       summary: Submit a safety report for a user, poem, or comment
       tags:
         - Safety
+  /api/v1/search:
+    get:
+      operationId: discovery-search
+      parameters:
+        - description: Search query (1-100 characters)
+          explode: false
+          in: query
+          name: q
+          required: true
+          schema:
+            description: Search query (1-100 characters)
+            type: string
+        - description: "Search scope: all, poems, or users"
+          explode: false
+          in: query
+          name: type
+          schema:
+            default: all
+            description: "Search scope: all, poems, or users"
+            type: string
+        - description: Optional ISO 639-1 language filter
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language filter
+            type: string
+        - description: Page size (1-50, default 20)
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Page size (1-50, default 20)
+            format: int64
+            type: integer
+        - description: Opaque base64url pagination cursor
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque base64url pagination cursor
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Search poems and writers across 5 languages
+      tags:
+        - Discovery
+  /api/v1/trending:
+    get:
+      operationId: discovery-trending
+      parameters:
+        - description: Optional ISO 639-1 language code (defaults to viewer primaryLanguage or en)
+          explode: false
+          in: query
+          name: language
+          schema:
+            description: Optional ISO 639-1 language code (defaults to viewer primaryLanguage or en)
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendingOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Error
+      summary: Get 24h trending hashtags and poems
+      tags:
+        - Discovery
   /api/v1/users/me:
     delete:
       operationId: users-delete-me

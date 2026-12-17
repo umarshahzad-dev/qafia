@@ -72,6 +72,8 @@ type Querier interface {
 	GetCommentForReplyTargetForUpdate(ctx context.Context, arg GetCommentForReplyTargetForUpdateParams) (GetCommentForReplyTargetForUpdateRow, error)
 	GetCommentPoemID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetCommentWithPoemForUpdate(ctx context.Context, arg GetCommentWithPoemForUpdateParams) (GetCommentWithPoemForUpdateRow, error)
+	GetDiscoveryPoemsByIDs(ctx context.Context, arg GetDiscoveryPoemsByIDsParams) ([]GetDiscoveryPoemsByIDsRow, error)
+	GetDiscoveryUsersByIDs(ctx context.Context, arg GetDiscoveryUsersByIDsParams) ([]GetDiscoveryUsersByIDsRow, error)
 	GetHashtagByNormalizedTag(ctx context.Context, normalizedTag string) (GetHashtagByNormalizedTagRow, error)
 	GetLanguageByCode(ctx context.Context, code string) (Language, error)
 	GetMediaAssetByID(ctx context.Context, id uuid.UUID) (MediaAsset, error)
@@ -115,8 +117,14 @@ type Querier interface {
 	ListBlockedUsersByBlocker(ctx context.Context, arg ListBlockedUsersByBlockerParams) ([]ListBlockedUsersByBlockerRow, error)
 	ListCollectionPoems(ctx context.Context, arg ListCollectionPoemsParams) ([]ListCollectionPoemsRow, error)
 	ListDeletedMediaAssets(ctx context.Context, limit int32) ([]ListDeletedMediaAssetsRow, error)
+	ListDiscoverWriters(ctx context.Context, arg ListDiscoverWritersParams) ([]ListDiscoverWritersRow, error)
+	ListExplorePopularPoems(ctx context.Context, arg ListExplorePopularPoemsParams) ([]ListExplorePopularPoemsRow, error)
+	ListExploreRecentPoems(ctx context.Context, arg ListExploreRecentPoemsParams) ([]ListExploreRecentPoemsRow, error)
 	ListFollowersByUser(ctx context.Context, arg ListFollowersByUserParams) ([]ListFollowersByUserRow, error)
 	ListFollowingByUser(ctx context.Context, arg ListFollowingByUserParams) ([]ListFollowingByUserRow, error)
+	ListFollowingFeedItems(ctx context.Context, arg ListFollowingFeedItemsParams) ([]ListFollowingFeedItemsRow, error)
+	ListForYouArchivePoems(ctx context.Context, arg ListForYouArchivePoemsParams) ([]ListForYouArchivePoemsRow, error)
+	ListForYouHotPoems(ctx context.Context, arg ListForYouHotPoemsParams) ([]ListForYouHotPoemsRow, error)
 	ListHashtagsByPoemID(ctx context.Context, poemID uuid.UUID) ([]ListHashtagsByPoemIDRow, error)
 	ListHashtagsByPoemIDs(ctx context.Context, poemIds []uuid.UUID) ([]ListHashtagsByPoemIDsRow, error)
 	ListMyPoemsByUpdated(ctx context.Context, arg ListMyPoemsByUpdatedParams) ([]ListMyPoemsByUpdatedRow, error)
@@ -124,6 +132,8 @@ type Querier interface {
 	ListPublishedPoemsByAuthor(ctx context.Context, arg ListPublishedPoemsByAuthorParams) ([]ListPublishedPoemsByAuthorRow, error)
 	ListRepliesByParentComment(ctx context.Context, arg ListRepliesByParentCommentParams) ([]ListRepliesByParentCommentRow, error)
 	ListTopLevelCommentsByPoem(ctx context.Context, arg ListTopLevelCommentsByPoemParams) ([]ListTopLevelCommentsByPoemRow, error)
+	ListTrendingHashtags24h(ctx context.Context, lang string) ([]ListTrendingHashtags24hRow, error)
+	ListTrendingPoemIDs24h(ctx context.Context, lang string) ([]uuid.UUID, error)
 	ListUserCollections(ctx context.Context, arg ListUserCollectionsParams) ([]Collection, error)
 	ListUserMediaStorageKeys(ctx context.Context, ownerID uuid.UUID) ([]string, error)
 	LockPoemForShare(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -140,6 +150,8 @@ type Querier interface {
 	RevokeAllUserRefreshTokens(ctx context.Context, arg RevokeAllUserRefreshTokensParams) error
 	RevokeOtherUserRefreshTokens(ctx context.Context, arg RevokeOtherUserRefreshTokensParams) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	SearchPoems(ctx context.Context, arg SearchPoemsParams) ([]SearchPoemsRow, error)
+	SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error)
 	SetUserAvatarMedia(ctx context.Context, arg SetUserAvatarMediaParams) error
 	SetUserCoverMedia(ctx context.Context, arg SetUserCoverMediaParams) error
 	UpdateCollectionFields(ctx context.Context, arg UpdateCollectionFieldsParams) (Collection, error)

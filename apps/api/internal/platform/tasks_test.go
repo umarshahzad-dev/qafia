@@ -210,6 +210,27 @@ func TestWorkerMuxMediaCleanupOrphans(t *testing.T) {
 			t.Fatalf("expected db unreachable error, got %v", err)
 		}
 	})
+
+	t.Run("discovery refresh trending invokes configured handler", func(t *testing.T) {
+		called := false
+		mux := NewWorkerMuxWithHandlers("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, WorkerHandlers{
+			TrendingRefresher: func(_ context.Context) error {
+				called = true
+				return nil
+			},
+		}, NewLogger(nil))
+		if err := mux.ProcessTask(context.Background(), asynq.NewTask(TaskTypeDiscoveryRefreshTrending, nil)); err != nil {
+			t.Fatalf("ProcessTask: %v", err)
+		}
+		if !called {
+			t.Fatal("expected TrendingRefresher to be called")
+		}
+
+		unconfigured := NewWorkerMux("http://localhost:5173", &fakeEmailSender{}, &fakeS3Client{}, NewLogger(nil))
+		if err := unconfigured.ProcessTask(context.Background(), asynq.NewTask(TaskTypeDiscoveryRefreshTrending, nil)); err == nil {
+			t.Fatal("expected error for unconfigured trending refresher")
+		}
+	})
 }
 
 func TestAsynqEnqueuerIntegration(t *testing.T) {

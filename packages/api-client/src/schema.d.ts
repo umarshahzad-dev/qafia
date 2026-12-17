@@ -314,6 +314,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/writers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover active and emerging writers */
+        get: operations["discovery-writers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Explore poems by language community and hashtag */
+        get: operations["discovery-explore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feeds/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get reverse-chronological Following feed */
+        get: operations["feeds-following"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feeds/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get ranked For You poetry feed */
+        get: operations["feeds-for-you"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/languages": {
         parameters: {
             query?: never;
@@ -571,6 +639,40 @@ export interface paths {
         put?: never;
         /** Submit a safety report for a user, poem, or comment */
         post: operations["reports-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search poems and writers across 5 languages */
+        get: operations["discovery-search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get 24h trending hashtags and poems */
+        get: operations["discovery-trending"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1088,6 +1190,12 @@ export interface components {
             readonly $schema?: string;
             error: components["schemas"]["ErrorDetail"];
         };
+        FeedActorDTO: {
+            avatarUrl: string | null;
+            displayName: string;
+            id: string;
+            username: string;
+        };
         FollowStateDTO: {
             /** Format: int32 */
             followersCount: number;
@@ -1101,6 +1209,24 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["FollowStateDTO"];
+        };
+        FollowingFeedItemDTO: {
+            /** Format: date-time */
+            activityAt: string;
+            poem: components["schemas"]["PoemDTO"];
+            repostedBy?: components["schemas"]["FeedActorDTO"];
+            /** @enum {string} */
+            type: "poem" | "repost";
+        };
+        FollowingFeedOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/FollowingFeedOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["FollowingFeedItemDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
         };
         ForgotPasswordOutputBody: {
             /**
@@ -1261,6 +1387,16 @@ export interface components {
             title: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        PoemFeedOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemFeedOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
         };
         PoemListOutputBody: {
             /**
@@ -1528,6 +1664,21 @@ export interface components {
             stanzaCount: number;
             uyakStems?: string[] | null;
         };
+        SearchOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SearchOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["SearchResultDTO"];
+            pagination: components["schemas"]["PaginationDTO"];
+        };
+        SearchResultDTO: {
+            hasMoreUsers: boolean;
+            poems: components["schemas"]["PoemDTO"][] | null;
+            users: components["schemas"]["WriterSummaryDTO"][] | null;
+        };
         SessionDTO: {
             accessToken: string;
             /** Format: int64 */
@@ -1542,6 +1693,32 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["SessionDTO"];
+        };
+        TrendingDTO: {
+            /** Format: date-time */
+            computedAt: string;
+            hashtags: components["schemas"]["TrendingHashtagDTO"][] | null;
+            language: string;
+            poems: components["schemas"]["PoemDTO"][] | null;
+            /** Format: int32 */
+            windowHours: number;
+        };
+        TrendingHashtagDTO: {
+            displayTag: string;
+            /** Format: int64 */
+            engagementScore: number;
+            normalizedTag: string;
+            /** Format: int32 */
+            poemCount: number;
+        };
+        TrendingOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TrendingOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["TrendingDTO"];
         };
         UpdateCollectionRequestBody: {
             /**
@@ -1667,6 +1844,30 @@ export interface components {
             readonly $schema?: string;
             /** @description 24-hour email verification token */
             token: string;
+        };
+        WriterSummaryDTO: {
+            avatarUrl: string | null;
+            bio: string;
+            displayName: string;
+            /** Format: int32 */
+            followersCount: number;
+            id: string;
+            isFollowing: boolean;
+            /** Format: int32 */
+            poemsCount: number;
+            primaryLanguage: string;
+            selectedLanguages: string[] | null;
+            username: string;
+        };
+        WritersOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/WritersOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["WriterSummaryDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
         };
     };
     responses: never;
@@ -2400,6 +2601,152 @@ export interface operations {
             };
         };
     };
+    "discovery-writers": {
+        parameters: {
+            query?: {
+                /** @description Optional ISO 639-1 language filter */
+                language?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "discovery-explore": {
+        parameters: {
+            query?: {
+                /** @description Optional ISO 639-1 language filter */
+                language?: string;
+                /** @description Optional hashtag filter (leading # allowed) */
+                hashtag?: string;
+                /** @description Sort mode: popular or recent */
+                sort?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemFeedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "feeds-following": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowingFeedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "feeds-for-you": {
+        parameters: {
+            query?: {
+                /** @description Optional ISO 639-1 language filter */
+                language?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemFeedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "list-languages": {
         parameters: {
             query?: never;
@@ -3044,6 +3391,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "discovery-search": {
+        parameters: {
+            query: {
+                /** @description Search query (1-100 characters) */
+                q: string;
+                /** @description Search scope: all, poems, or users */
+                type?: string;
+                /** @description Optional ISO 639-1 language filter */
+                language?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "discovery-trending": {
+        parameters: {
+            query?: {
+                /** @description Optional ISO 639-1 language code (defaults to viewer primaryLanguage or en) */
+                language?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendingOutputBody"];
                 };
             };
             /** @description Error */
