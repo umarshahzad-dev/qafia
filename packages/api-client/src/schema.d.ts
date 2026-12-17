@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/api/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable admin moderation audit logs */
+        get: operations["admin-list-audit-logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{commentId}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide or unhide a comment with audit logging */
+        post: operations["admin-set-comment-visibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/poems/{poemId}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide or unhide a poem with audit logging */
+        post: operations["admin-set-poem-visibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List moderation reports by status */
+        get: operations["admin-list-reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{reportId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve or dismiss an open moderation report */
+        post: operations["admin-resolve-report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend or unsuspend a user account with session revocation */
+        post: operations["admin-set-user-status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/generate": {
         parameters: {
             query?: never;
@@ -1037,6 +1139,29 @@ export interface components {
             /** @description UUIDv7 poem ID to add */
             poemId: string;
         };
+        AuditLogDTO: {
+            /** @enum {string} */
+            action: "hide_poem" | "unhide_poem" | "hide_comment" | "unhide_comment" | "suspend_user" | "unsuspend_user" | "resolve_report" | "dismiss_report";
+            admin: components["schemas"]["UserRefDTO"];
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            reason: string;
+            reportId: string | null;
+            targetId: string;
+            /** @enum {string} */
+            targetType: "poem" | "comment" | "user" | "report";
+        };
+        AuditLogListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AuditLogListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["AuditLogDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+        };
         BlockStateDTO: {
             blocked: boolean;
         };
@@ -1200,6 +1325,23 @@ export interface components {
             displayName: string;
             id: string;
             username: string;
+        };
+        CommentVisibilityDTO: {
+            authorId: string | null;
+            commentId: string;
+            isHidden: boolean;
+            poemId: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CommentVisibilityOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CommentVisibilityOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["CommentVisibilityDTO"];
         };
         ConfirmedMediaDTO: {
             /** Format: date-time */
@@ -1592,6 +1734,24 @@ export interface components {
             syllablesPerLine?: number[] | null;
             system: string;
         };
+        ModerationReportDTO: {
+            /** Format: date-time */
+            createdAt: string;
+            details: string;
+            id: string;
+            reason: string;
+            reporter: components["schemas"]["UserRefDTO"];
+            resolutionNote: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            resolvedBy: components["schemas"]["UserRefDTO"];
+            /** @enum {string} */
+            status: "open" | "resolved" | "dismissed";
+            target: components["schemas"]["ReportTargetDTO"];
+            targetId: string;
+            /** @enum {string} */
+            targetType: "poem" | "comment" | "user";
+        };
         NotificationActorDTO: {
             avatarUrl?: string;
             displayName: string;
@@ -1730,6 +1890,25 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["PoemDTO"];
+        };
+        PoemVisibilityDTO: {
+            authorId: string;
+            /** Format: int32 */
+            authorPoemsCount: number;
+            isHidden: boolean;
+            poemId: string;
+            status: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PoemVisibilityOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PoemVisibilityOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["PoemVisibilityDTO"];
         };
         PoemWithMetaOutputBody: {
             /**
@@ -1904,6 +2083,14 @@ export interface components {
             /** @description Unique lowercase handle (3-30 chars) */
             username: string;
         };
+        ReportCommentTargetDTO: {
+            author: components["schemas"]["UserRefDTO"];
+            content: string;
+            id: string;
+            isDeletedAuthor: boolean;
+            isHidden: boolean;
+            poemId: string;
+        };
         ReportDTO: {
             /** Format: date-time */
             createdAt: string;
@@ -1917,6 +2104,16 @@ export interface components {
             /** @enum {string} */
             targetType: "poem" | "comment" | "user";
         };
+        ReportListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReportListOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ModerationReportDTO"][] | null;
+            pagination: components["schemas"]["PaginationDTO"];
+        };
         ReportOutputBody: {
             /**
              * Format: uri
@@ -1925,6 +2122,39 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["ReportDTO"];
+        };
+        ReportOutputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReportOutputBody1.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["ModerationReportDTO"];
+        };
+        ReportPoemTargetDTO: {
+            author: components["schemas"]["UserRefDTO"];
+            contentExcerpt: string;
+            id: string;
+            isHidden: boolean;
+            language: string;
+            status: string;
+            title: string;
+        };
+        ReportTargetDTO: {
+            comment?: components["schemas"]["ReportCommentTargetDTO"];
+            exists: boolean;
+            poem?: components["schemas"]["ReportPoemTargetDTO"];
+            user?: components["schemas"]["ReportUserTargetDTO"];
+        };
+        ReportUserTargetDTO: {
+            displayName: string;
+            id: string;
+            /** Format: int32 */
+            poemsCount: number;
+            role: string;
+            status: string;
+            username: string;
         };
         RepostStateDTO: {
             reposted: boolean;
@@ -1976,6 +2206,21 @@ export interface components {
             newPassword: string;
             /** @description 30-minute password reset token */
             token: string;
+        };
+        ResolveReportRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResolveReportRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Moderation note (1-500 characters) */
+            reason: string;
+            /**
+             * @description Resolution outcome: resolved or dismissed
+             * @enum {string}
+             */
+            resolution: "resolved" | "dismissed";
         };
         Result: {
             formHint?: string;
@@ -2035,6 +2280,37 @@ export interface components {
              */
             readonly $schema?: string;
             data: components["schemas"]["SessionDTO"];
+        };
+        SetUserStatusRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SetUserStatusRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Moderation reason (1-500 characters) */
+            reason: string;
+            /** @description Optional linked report UUIDv7 */
+            reportId?: string;
+            /**
+             * @description Target account status: active or suspended
+             * @enum {string}
+             */
+            status: "active" | "suspended";
+        };
+        SetVisibilityRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SetVisibilityRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Target visibility state (true to hide, false to unhide) */
+            isHidden: boolean;
+            /** @description Moderation reason (1-500 characters) */
+            reason: string;
+            /** @description Optional linked report UUIDv7 */
+            reportId?: string;
         };
         TrendingDTO: {
             /** Format: date-time */
@@ -2161,6 +2437,31 @@ export interface components {
             /** @description Unique lowercase handle (3-30 chars) */
             username: string;
         };
+        UserRefDTO: {
+            displayName: string;
+            id: string;
+            role: string;
+            status: string;
+            username: string;
+        };
+        UserStatusDTO: {
+            role: string;
+            /** @enum {string} */
+            status: "active" | "suspended";
+            /** Format: date-time */
+            updatedAt: string;
+            userId: string;
+            username: string;
+        };
+        UserStatusOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UserStatusOutputBody.json
+             */
+            readonly $schema?: string;
+            data: components["schemas"]["UserStatusDTO"];
+        };
         UserSummaryDTO: {
             avatarUrl: string | null;
             bio: string;
@@ -2235,6 +2536,224 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "admin-list-audit-logs": {
+        parameters: {
+            query?: {
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+                /** @description Optional filter by admin action */
+                action?: string;
+                /** @description Optional filter by targetType (poem, comment, user, report) */
+                targetType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin-set-comment-visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 comment ID */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVisibilityRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentVisibilityOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin-set-poem-visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 poem ID */
+                poemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVisibilityRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoemVisibilityOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin-list-reports": {
+        parameters: {
+            query?: {
+                /** @description Filter by report status: open, resolved, or dismissed */
+                status?: string;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+                /** @description Opaque base64url pagination cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin-resolve-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 report ID */
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReportRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOutputBody1"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin-set-user-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserStatusRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStatusOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "ai-generate-draft": {
         parameters: {
             query?: never;

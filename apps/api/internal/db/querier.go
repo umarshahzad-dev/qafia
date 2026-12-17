@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AcquireUserAIJobLock(ctx context.Context, userID uuid.UUID) error
 	AddPoemToCollection(ctx context.Context, arg AddPoemToCollectionParams) (int32, error)
+	AdjustUserPoemsCountForModeration(ctx context.Context, arg AdjustUserPoemsCountForModerationParams) (int32, error)
 	AnonymizeComment(ctx context.Context, id uuid.UUID) error
 	AnonymizeUserParentCommentsOnOtherPoems(ctx context.Context, authorID uuid.NullUUID) error
 	AppendUserSelectedLanguage(ctx context.Context, arg AppendUserSelectedLanguageParams) (uuid.UUID, error)
@@ -73,9 +74,11 @@ type Querier interface {
 	FailAIJob(ctx context.Context, arg FailAIJobParams) (AiJob, error)
 	GetAIJobByID(ctx context.Context, id uuid.UUID) (AiJob, error)
 	GetAIJobByIDForUser(ctx context.Context, arg GetAIJobByIDForUserParams) (AiJob, error)
+	GetAdminReportByID(ctx context.Context, id uuid.UUID) (GetAdminReportByIDRow, error)
 	GetAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetCollectionByIDForUpdate(ctx context.Context, id uuid.UUID) (Collection, error)
 	GetCollectionDetailHeaderByID(ctx context.Context, arg GetCollectionDetailHeaderByIDParams) (GetCollectionDetailHeaderByIDRow, error)
+	GetCommentByIDForUpdate(ctx context.Context, id uuid.UUID) (Comment, error)
 	GetCommentDetailByID(ctx context.Context, arg GetCommentDetailByIDParams) (GetCommentDetailByIDRow, error)
 	GetCommentForReplyTargetForUpdate(ctx context.Context, arg GetCommentForReplyTargetForUpdateParams) (GetCommentForReplyTargetForUpdateRow, error)
 	GetCommentPoemID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -100,12 +103,14 @@ type Querier interface {
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
 	GetRefreshTokenFamilyByHash(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	GetReportByIDForUpdate(ctx context.Context, id uuid.UUID) (Report, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByEmailForPromotion(ctx context.Context, email string) (GetUserByEmailForPromotionRow, error)
 	GetUserByGoogleSub(ctx context.Context, googleSub pgtype.Text) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIDForShare(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserPoemsCount(ctx context.Context, id uuid.UUID) (int32, error)
 	GetUserWithMediaByID(ctx context.Context, id uuid.UUID) (GetUserWithMediaByIDRow, error)
 	HasActiveAIJob(ctx context.Context, userID uuid.UUID) (bool, error)
 	IncrementCollectionPoemsCount(ctx context.Context, id uuid.UUID) (int32, error)
@@ -118,6 +123,7 @@ type Querier interface {
 	IncrementUserFollowingCount(ctx context.Context, id uuid.UUID) (int32, error)
 	IncrementUserPoemsCount(ctx context.Context, id uuid.UUID) error
 	InsertAIJob(ctx context.Context, arg InsertAIJobParams) (AiJob, error)
+	InsertAdminAuditLog(ctx context.Context, arg InsertAdminAuditLogParams) (AdminAuditLog, error)
 	InsertBlock(ctx context.Context, arg InsertBlockParams) (int32, error)
 	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int32, error)
 	InsertFollow(ctx context.Context, arg InsertFollowParams) (int32, error)
@@ -130,6 +136,12 @@ type Querier interface {
 	ListAIJobsByUser(ctx context.Context, arg ListAIJobsByUserParams) ([]AiJob, error)
 	ListActiveLanguages(ctx context.Context) ([]Language, error)
 	ListActiveMediaStorageKeysByIDs(ctx context.Context, ids []uuid.UUID) ([]ListActiveMediaStorageKeysByIDsRow, error)
+	ListAdminAuditLogs(ctx context.Context, arg ListAdminAuditLogsParams) ([]ListAdminAuditLogsRow, error)
+	ListAdminCommentTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminCommentTargetsByIDsRow, error)
+	ListAdminPoemTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminPoemTargetsByIDsRow, error)
+	ListAdminReportsClosed(ctx context.Context, arg ListAdminReportsClosedParams) ([]ListAdminReportsClosedRow, error)
+	ListAdminReportsOpen(ctx context.Context, arg ListAdminReportsOpenParams) ([]ListAdminReportsOpenRow, error)
+	ListAdminUserTargetsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListAdminUserTargetsByIDsRow, error)
 	ListBlockedUsersByBlocker(ctx context.Context, arg ListBlockedUsersByBlockerParams) ([]ListBlockedUsersByBlockerRow, error)
 	ListCollectionPoems(ctx context.Context, arg ListCollectionPoemsParams) ([]ListCollectionPoemsRow, error)
 	ListDeletedMediaAssets(ctx context.Context, limit int32) ([]ListDeletedMediaAssetsRow, error)
@@ -167,13 +179,18 @@ type Querier interface {
 	PromoteUserToAdmin(ctx context.Context, id uuid.UUID) (PromoteUserToAdminRow, error)
 	PublishPoemRow(ctx context.Context, arg PublishPoemRowParams) (Poem, error)
 	RemovePoemFromCollection(ctx context.Context, arg RemovePoemFromCollectionParams) (int32, error)
+	ReportExistsByID(ctx context.Context, id uuid.UUID) (bool, error)
+	ResolveReport(ctx context.Context, arg ResolveReportParams) (Report, error)
 	RevokeAllUserRefreshTokens(ctx context.Context, arg RevokeAllUserRefreshTokensParams) error
 	RevokeOtherUserRefreshTokens(ctx context.Context, arg RevokeOtherUserRefreshTokensParams) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	SearchPoems(ctx context.Context, arg SearchPoemsParams) ([]SearchPoemsRow, error)
 	SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error)
+	SetCommentHidden(ctx context.Context, arg SetCommentHiddenParams) (Comment, error)
+	SetPoemHidden(ctx context.Context, arg SetPoemHiddenParams) (Poem, error)
 	SetUserAvatarMedia(ctx context.Context, arg SetUserAvatarMediaParams) error
 	SetUserCoverMedia(ctx context.Context, arg SetUserCoverMediaParams) error
+	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (User, error)
 	UpdateCollectionFields(ctx context.Context, arg UpdateCollectionFieldsParams) (Collection, error)
 	UpdateCommentContent(ctx context.Context, arg UpdateCommentContentParams) (Comment, error)
 	UpdatePoemFields(ctx context.Context, arg UpdatePoemFieldsParams) (Poem, error)
