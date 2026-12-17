@@ -26,7 +26,7 @@
 - [x] **M1-6b — Web Discovery UI (Feeds, Explore, Trending, Writers & Search):** `/` Home (`For You` & `Following` + guest banner), `/explore` & `/explore/:lang`, `/search` (350ms debounce), right context rail (Trending hashtags + Suggested Writers).
 - [x] **M1-7a — Realtime Notifications & SSE API:** Notification writes + 24h Redis `SET NX` dedupe + preferences; `GET /notifications`, `/read`, `/read-all`, `GET/PATCH /notifications/preferences`; `POST /events/ticket` + `GET /events/stream?ticket=...` (Redis Pub/Sub + 25s `: ping`); 90-day retention cleanup job.
 - [x] **M1-7b — Async Gemini AI Pipeline API:** `AIProvider` + Gemini adapter (30s timeout, strict schema check, 3 retries -> DLQ); `POST /poems/{poemId}/ai-analysis` (`200` cached hit / `202` queued, `10/day`), `POST /ai/generate` (`5/day`), `GET /ai/jobs/{jobId}` (owner-only), `GET /ai/jobs`, SSE completion event, fault-injection tests.
-- [ ] **M1-7c — Web Notifications, Live SSE & AI Panels UI:** `SSEProvider` (ticket stream, live unread badge, AI job updates), `/notifications`, `/settings` Notifications tab, AI Analysis panel on `/p/:poemId` (with stale badge), AI Draft drawer in `/write`.
+- [x] **M1-7c — Web Notifications, Live SSE & AI Panels UI:** `SSEProvider` (ticket stream, live unread badge, AI job updates), `/notifications`, `/settings` Notifications tab, AI Analysis panel on `/p/:poemId` (with stale badge), AI Draft drawer in `/write`.
 
 ## Milestone 2: Hardening, Lightweight Admin & CV Benchmarks (Planned)
 

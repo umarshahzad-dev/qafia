@@ -5,6 +5,7 @@ import { DiscoveryContextRail } from "../features/feed/DiscoveryContextRail";
 import { UserAvatar } from "../features/profile/UserAvatar";
 import { useAuth } from "./auth";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
+import { formatUnreadBadge, useSSE } from "./sse";
 
 const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
 	{ value: "light", label: "Light" },
@@ -164,7 +165,13 @@ export function AppShell() {
 	const apiClient = useApiClient();
 	const { theme, setTheme } = useTheme();
 	const { status, user, updateUser, logout } = useAuth();
+	const { unreadCount } = useSSE();
 	const nextTheme = NEXT_THEME[theme];
+	const unreadBadge =
+		status === "authenticated" ? formatUnreadBadge(unreadCount) : null;
+	const notificationsAriaLabel = unreadBadge
+		? `Notifications (${unreadBadge} unread)`
+		: "Notifications";
 
 	async function handleThemeSelect(target: ThemePreference) {
 		const previous = theme;
@@ -208,6 +215,31 @@ export function AppShell() {
 							className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
 						>
 							Search
+						</Link>
+						<Link
+							to="/notifications"
+							aria-label={notificationsAriaLabel}
+							className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+						>
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 20 20"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.75"
+								className="h-4 w-4 shrink-0"
+							>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									d="M10 2.75a4.25 4.25 0 00-4.25 4.25v2.38c0 .62-.2 1.22-.57 1.72L4 12.67a.75.75 0 00.6 1.2h10.8a.75.75 0 00.6-1.2l-1.18-1.57a2.9 2.9 0 01-.57-1.72V7A4.25 4.25 0 0010 2.75zm-1.75 13a1.75 1.75 0 003.5 0"
+								/>
+							</svg>
+							{unreadBadge && (
+								<span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold leading-none text-surface">
+									{unreadBadge}
+								</span>
+							)}
 						</Link>
 						{status === "loading" ? (
 							<div
@@ -305,12 +337,18 @@ export function AppShell() {
 								<span>Write</span>
 							</NavLink>
 
-							<span aria-disabled="true" className={disabledNavSlotClass()}>
+							<NavLink
+								to="/notifications"
+								aria-label={notificationsAriaLabel}
+								className={navLinkClass}
+							>
 								<span>Notifications</span>
-								<span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-									Soon
-								</span>
-							</span>
+								{unreadBadge && (
+									<span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold leading-none text-surface">
+										{unreadBadge}
+									</span>
+								)}
+							</NavLink>
 
 							{status === "authenticated" && user && (
 								<>

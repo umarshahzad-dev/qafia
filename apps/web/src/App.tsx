@@ -17,6 +17,7 @@ import {
 	PrivacyPage,
 	TermsPage,
 } from "./features/legal/LegalPages";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { PoemReaderPage } from "./features/poem/PoemReaderPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { SearchPage } from "./features/search/SearchPage";
@@ -59,6 +60,14 @@ export function AppRoutes() {
 					element={
 						<RequireAuth>
 							<SettingsPage />
+						</RequireAuth>
+					}
+				/>
+				<Route
+					path="/notifications"
+					element={
+						<RequireAuth>
+							<NotificationsPage />
 						</RequireAuth>
 					}
 				/>

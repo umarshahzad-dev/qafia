@@ -1,4 +1,5 @@
 import {
+	type AIGeneratedDraft,
 	type DetectLanguage,
 	type Poem,
 	type ProsodyResult,
@@ -26,6 +27,7 @@ import {
 	useLanguagesQuery,
 } from "../auth/AuthPrimitives";
 import { ProsodyPanel } from "../poem/ProsodyPanel";
+import { AIDraftDrawer } from "./AIDraftDrawer";
 import { DraftsDrawer } from "./DraftsDrawer";
 import {
 	type DraftBackup,
@@ -187,6 +189,7 @@ export function WritePoemPage() {
 	const [hashtagClientError, setHashtagClientError] = useState<
 		string | undefined
 	>(undefined);
+	const [showAIDraftDrawer, setShowAIDraftDrawer] = useState(false);
 
 	// Hydrate state when entering /write or /write/:poemId
 	const targetHydrationKey = `${user?.id ?? "guest"}:${isEditMode ? (activePoemId ?? "") : "new"}`;
@@ -833,14 +836,23 @@ export function WritePoemPage() {
 						{isEditMode ? "Refine your poem" : "Write a poem"}
 					</h1>
 				</div>
-				{isEditMode && activePoemId && (
-					<Link
-						to={`/p/${activePoemId}`}
-						className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
+				<div className="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onClick={() => setShowAIDraftDrawer(true)}
+						className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
 					>
-						View poem
-					</Link>
-				)}
+						AI Draft
+					</button>
+					{isEditMode && activePoemId && (
+						<Link
+							to={`/p/${activePoemId}`}
+							className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent"
+						>
+							View poem
+						</Link>
+					)}
+				</div>
 			</header>
 
 			<DraftsDrawer activePoemId={activePoemId} />
@@ -1164,6 +1176,22 @@ export function WritePoemPage() {
 				prosody={prosody}
 				isLoading={prosodyLoading}
 				error={prosodyError}
+			/>
+
+			<AIDraftDrawer
+				open={showAIDraftDrawer}
+				onClose={() => setShowAIDraftDrawer(false)}
+				currentLanguage={language}
+				availableLanguages={availableLanguages}
+				hasUnsavedContent={title.trim().length > 0 || content.trim().length > 0}
+				onInsertDraft={(draft: AIGeneratedDraft) => {
+					setTitle(draft.title);
+					setContent(draft.content);
+					handlePrimaryLanguageChange(defaultPrimaryLanguage(draft.language));
+					setFieldErrors({});
+					setFormError(null);
+					setFormSuccess("AI draft inserted into editor.");
+				}}
 			/>
 		</div>
 	);
