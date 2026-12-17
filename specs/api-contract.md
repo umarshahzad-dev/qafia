@@ -203,8 +203,9 @@
 
 ```json
 // Prosody object returned inside PoemDTO (computed synchronously in internal/prosody)
-// Optional fields: formHint, radif, qafiaStems, isMatla (ur), redif, uyakStems (tr),
+// Optional fields: formHint, radif, qafiaStems, isMatla (ur/ar), rawi (ar), redif, uyakStems (tr),
 // meter.pattern, meter.caesura, meter.syllablesPerLine.
+// meter.system values: syllable_rhyme (en), radif_qafia (ur), hece (tr), matra (bn), qafiya_rawi (ar).
 {
   "prosodyResult": {
     "language": "ur",

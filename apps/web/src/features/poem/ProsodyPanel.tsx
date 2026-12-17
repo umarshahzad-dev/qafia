@@ -19,7 +19,8 @@ const SYSTEM_LABELS: Record<string, string> = {
 	radif_qafia: "Radif & Qafia",
 	hece: "Hece Meter",
 	matra: "Matra Meter",
-	pending_m2: "Arabic Prosody (M2)",
+	qafiya_rawi: "Arabic Qafiya & Rawi",
+	pending_m2: "Arabic Prosody (Legacy)",
 };
 
 export function ProsodyPanel({
@@ -129,13 +130,6 @@ export function ProsodyPanel({
 						</div>
 					</dl>
 
-					{prosody.meter.system === "pending_m2" && (
-						<p className="rounded-lg border border-hairline bg-canvas p-3 text-xs leading-relaxed text-muted">
-							Classical Arabic qafiya end-rhyme extraction arrives in Milestone
-							2; line and stanza counts are tracked now.
-						</p>
-					)}
-
 					{(prosody.meter.pattern || prosody.meter.caesura) && (
 						<div className="flex flex-wrap gap-3 rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-xs">
 							{prosody.meter.pattern && (
@@ -154,6 +148,21 @@ export function ProsodyPanel({
 									</span>
 								</div>
 							)}
+						</div>
+					)}
+
+					{prosody.rawi && (
+						<div className="rounded-lg border border-hairline bg-canvas px-3.5 py-2.5">
+							<p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+								Rawi
+							</p>
+							<p
+								lang={lang}
+								dir="rtl"
+								className={`bidi-plaintext ${scriptClass} mt-1 text-base text-ink`}
+							>
+								{prosody.rawi}
+							</p>
 						</div>
 					)}
 

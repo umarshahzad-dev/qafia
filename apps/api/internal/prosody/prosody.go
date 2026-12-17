@@ -1,6 +1,5 @@
 // Package prosody provides deterministic, pure Go poetry prosody analysis
-// across English (en), Urdu (ur), Turkish (tr), and Bengali (bn), plus a
-// minimal M1 fallback for Arabic (ar).
+// across English (en), Urdu (ur), Turkish (tr), Bengali (bn), and Arabic (ar).
 package prosody
 
 import (
@@ -29,6 +28,7 @@ type Result struct {
 	Radif       string   `json:"radif,omitempty"`
 	QafiaStems  []string `json:"qafiaStems,omitempty"`
 	IsMatla     bool     `json:"isMatla,omitempty"`
+	Rawi        string   `json:"rawi,omitempty"`
 	Redif       string   `json:"redif,omitempty"`
 	UyakStems   []string `json:"uyakStems,omitempty"`
 	Meter       Meter    `json:"meter"`
@@ -52,16 +52,6 @@ func Analyze(lang, content string) Result {
 	lineCount := countLines(stanzas)
 	stanzaCount := len(stanzas)
 
-	if normLang == textnorm.LangAR {
-		return Result{
-			Language:    textnorm.LangAR,
-			LineCount:   lineCount,
-			StanzaCount: stanzaCount,
-			RhymeScheme: "",
-			Meter:       Meter{System: "pending_m2"},
-		}
-	}
-
 	if lineCount == 0 {
 		return Result{
 			Language:    normLang,
@@ -79,6 +69,8 @@ func Analyze(lang, content string) Result {
 		return analyzeTR(stanzas, lineCount, stanzaCount)
 	case textnorm.LangBN:
 		return analyzeBN(stanzas, lineCount, stanzaCount)
+	case textnorm.LangAR:
+		return analyzeAR(stanzas, lineCount, stanzaCount)
 	default:
 		return analyzeEN(stanzas, lineCount, stanzaCount)
 	}
@@ -93,7 +85,7 @@ func systemForLang(lang string) string {
 	case textnorm.LangBN:
 		return "matra"
 	case textnorm.LangAR:
-		return "pending_m2"
+		return "qafiya_rawi"
 	default:
 		return "syllable_rhyme"
 	}

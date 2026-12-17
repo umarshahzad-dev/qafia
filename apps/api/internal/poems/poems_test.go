@@ -216,7 +216,7 @@ func TestPreviewProsodyStateless(t *testing.T) {
 			language:   "ar",
 			content:    "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر",
 			wantLang:   "ar",
-			wantSystem: "pending_m2",
+			wantSystem: "qafiya_rawi",
 		},
 		{
 			name:       "auto-detect empty language",
@@ -241,6 +241,9 @@ func TestPreviewProsodyStateless(t *testing.T) {
 			}
 			if res.Meter.System != tc.wantSystem {
 				t.Fatalf("Meter.System = %q, want %q", res.Meter.System, tc.wantSystem)
+			}
+			if tc.language == "ar" && (res.RhymeScheme != "AA" || res.Rawi != "ر") {
+				t.Fatalf("arabic prosody = (%q, %q), want (AA, ر)", res.RhymeScheme, res.Rawi)
 			}
 			if res.LineCount < 2 {
 				t.Fatalf("LineCount = %d, want >= 2", res.LineCount)
@@ -513,7 +516,7 @@ func TestPoemsLifecycleIntegration(t *testing.T) {
 			{"ur", "ur", "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے", "ur", "radif_qafia"},
 			{"tr", "tr", "Akşam oldu gökyüzü kızıla boyandı\nGönlümdeki sızı sessizce uyandı", "tr", "hece"},
 			{"bn", "bn", "আকাশের নিচে নদীর ধারে আলো\nসন্ধ্যার বাতাসে মনটা লাগে ভালো", "bn", "matra"},
-			{"ar", "ar", "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر", "ar", "pending_m2"},
+			{"ar", "ar", "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر", "ar", "qafiya_rawi"},
 			{"auto", "", "دل کی بات لبوں پر ہے\nشام کا رنگ نظر میں ہے", "ur", "radif_qafia"},
 		}
 		for _, tc := range cases {
@@ -532,6 +535,9 @@ func TestPoemsLifecycleIntegration(t *testing.T) {
 			}
 			if resp.Data.Language != tc.wantLang || resp.Data.Meter.System != tc.wantSystem {
 				t.Fatalf("%s: got (%q, %q), want (%q, %q)", tc.name, resp.Data.Language, resp.Data.Meter.System, tc.wantLang, tc.wantSystem)
+			}
+			if tc.name == "ar" && (resp.Data.RhymeScheme != "AA" || resp.Data.Rawi != "ر") {
+				t.Fatalf("ar preview-prosody got (%q, %q), want (AA, ر)", resp.Data.RhymeScheme, resp.Data.Rawi)
 			}
 		}
 

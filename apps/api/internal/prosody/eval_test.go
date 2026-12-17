@@ -18,6 +18,7 @@ type corpusExpected struct {
 	Caesura      string `json:"caesura"`
 	Radif        string `json:"radif"`
 	IsMatla      *bool  `json:"isMatla"`
+	Rawi         string `json:"rawi"`
 	Redif        string `json:"redif"`
 }
 
@@ -41,7 +42,7 @@ type langMetrics struct {
 }
 
 func TestProsodyCorpusEvaluation(t *testing.T) {
-	langs := []string{"en", "ur", "tr", "bn"}
+	langs := []string{"en", "ur", "tr", "bn", "ar"}
 	totalPoems := 0
 	var macroF1Sum float64
 	resultsByLang := make(map[string]langMetrics, len(langs))
@@ -107,6 +108,9 @@ func TestProsodyCorpusEvaluation(t *testing.T) {
 			if entry.Expected.IsMatla != nil {
 				checkFeature("isMatla", got.IsMatla == *entry.Expected.IsMatla, got.IsMatla, *entry.Expected.IsMatla)
 			}
+			if entry.Expected.Rawi != "" || entry.Language == "ar" {
+				checkFeature("rawi", got.Rawi == entry.Expected.Rawi, got.Rawi, entry.Expected.Rawi)
+			}
 			if entry.Expected.Redif != "" {
 				checkFeature("redif", got.Redif == entry.Expected.Redif, got.Redif, entry.Expected.Redif)
 			}
@@ -131,8 +135,8 @@ func TestProsodyCorpusEvaluation(t *testing.T) {
 			lang, m.Poems, m.TP, m.FP, m.FN, m.Precision, m.Recall, m.F1, m.FeatureCorrect, m.FeatureTotal, m.FeatureAccuracy)
 	}
 
-	if totalPoems < 60 {
-		t.Fatalf("total corpus size = %d, required >= 60", totalPoems)
+	if totalPoems < 75 {
+		t.Fatalf("total corpus size = %d, required >= 75", totalPoems)
 	}
 	macroF1 := macroF1Sum / float64(len(langs))
 	t.Logf("Corpus Macro Summary: totalPoems=%d MacroF1=%.3f", totalPoems, macroF1)

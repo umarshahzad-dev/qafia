@@ -317,6 +317,24 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 				language: "ar",
 				lineCount: 2,
 				stanzaCount: 1,
+				rhymeScheme: "AA",
+				formHint: "qasida",
+				rawi: "ر",
+				qafiaStems: ["القمر", "السهر"],
+				isMatla: true,
+				meter: { system: "qafiya_rawi", syllablesPerLine: [10, 10] },
+			},
+		});
+
+		const legacyArPoem = makePoem({
+			id: "0194f2a8-4444-7d3e-8f4a-5b6c7d8e9f04",
+			language: "ar",
+			title: "قصيدة قديمة",
+			content: "سطر أول من قصيدة\nسطر ثان من قصيدة",
+			prosodyResult: {
+				language: "ar",
+				lineCount: 2,
+				stanzaCount: 1,
 				rhymeScheme: "",
 				meter: { system: "pending_m2" },
 			},
@@ -330,6 +348,9 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 				}
 				if (url.endsWith(`/api/v1/poems/${trPoem.id}`)) {
 					return Promise.resolve(jsonResponse({ data: trPoem }));
+				}
+				if (url.endsWith(`/api/v1/poems/${legacyArPoem.id}`)) {
+					return Promise.resolve(jsonResponse({ data: legacyArPoem }));
 				}
 				return Promise.resolve(jsonResponse({ data: arPoem }));
 			}),
@@ -346,7 +367,19 @@ describe("Poem Reader (/p/:poemId), ProsodyPanel & ShareCardModal", () => {
 
 		renderAt(`/p/${arPoem.id}`, client);
 		expect(
-			await screen.findByText(/Classical Arabic qafiya end-rhyme extraction/i),
+			await screen.findByText("Arabic Qafiya & Rawi", { exact: false }),
+		).toBeTruthy();
+		expect(screen.getByText("Rawi")).toBeTruthy();
+		expect(screen.getByText("Rhyme")).toBeTruthy();
+		expect(screen.getByText("AA")).toBeTruthy();
+		expect(screen.getByText("Qafia stems")).toBeTruthy();
+		expect(screen.getByText("القمر")).toBeTruthy();
+		expect(screen.getByText("السهر")).toBeTruthy();
+		cleanup();
+
+		renderAt(`/p/${legacyArPoem.id}`, client);
+		expect(
+			await screen.findByText("Arabic Prosody (Legacy)", { exact: false }),
 		).toBeTruthy();
 	});
 

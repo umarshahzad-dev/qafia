@@ -2231,6 +2231,7 @@ export interface components {
             meter: components["schemas"]["Meter"];
             qafiaStems?: string[] | null;
             radif?: string;
+            rawi?: string;
             redif?: string;
             rhymeScheme: string;
             /** Format: int64 */

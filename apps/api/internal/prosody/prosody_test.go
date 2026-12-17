@@ -36,10 +36,27 @@ func TestAnalyzeEdgeCasesAndJSONRoundTrip(t *testing.T) {
 		}
 	})
 
-	t.Run("arabic pending_m2 fallback", func(t *testing.T) {
-		res := prosody.Analyze(textnorm.LangAR, "قفا نبك من ذكرى حبيب ومنزل\nبسقط اللوى بين الدخول فحومل")
-		if res.Language != textnorm.LangAR || res.LineCount != 2 || res.StanzaCount != 1 || res.Meter.System != "pending_m2" {
-			t.Fatalf("unexpected arabic fallback result: %+v", res)
+	t.Run("arabic empty input", func(t *testing.T) {
+		res := prosody.Analyze(textnorm.LangAR, "  \n\n  ")
+		if res.Language != textnorm.LangAR || res.LineCount != 0 || res.StanzaCount != 0 || res.Meter.System != "qafiya_rawi" {
+			t.Fatalf("unexpected empty arabic result: %+v", res)
+		}
+	})
+
+	t.Run("arabic qafiya and rawi", func(t *testing.T) {
+		res := prosody.Analyze(textnorm.LangAR, "قِفَا نَبْكِ مِنْ ذِكْرَى حَبِيبٍ وَمَنْزِلِ\nبِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ")
+		if res.Language != textnorm.LangAR || res.LineCount != 2 || res.StanzaCount != 1 || res.Meter.System != "qafiya_rawi" {
+			t.Fatalf("unexpected arabic result: %+v", res)
+		}
+		if res.Rawi != "ل" || res.RhymeScheme != "AA" || !res.IsMatla || res.FormHint != "qasida" {
+			t.Fatalf("unexpected arabic qafiya fields: %+v", res)
+		}
+	})
+
+	t.Run("auto-detect arabic", func(t *testing.T) {
+		res := prosody.Analyze("", "في سكون الليل يغني القمر\nعلى ضفاف النهر يسري السهر")
+		if res.Language != textnorm.LangAR || res.Meter.System != "qafiya_rawi" || res.Rawi != "ر" || res.RhymeScheme != "AA" {
+			t.Fatalf("unexpected auto-detected ar result: %+v", res)
 		}
 	})
 
@@ -64,6 +81,47 @@ func TestAnalyzeEdgeCasesAndJSONRoundTrip(t *testing.T) {
 			t.Fatalf("unexpected decoded result: %+v", decoded)
 		}
 	})
+
+	t.Run("arabic json round trip", func(t *testing.T) {
+		res := prosody.Analyze(textnorm.LangAR, "كانت لنا في الحي دار قريبة\nتغفو على همس الصباح رتيبة")
+		raw, err := json.Marshal(res)
+		if err != nil {
+			t.Fatalf("json.Marshal: %v", err)
+		}
+		var decoded prosody.Result
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("json.Unmarshal: %v", err)
+		}
+		if decoded.Rawi != "ب" || !decoded.IsMatla || decoded.RhymeScheme != "AA" || decoded.Meter.System != "qafiya_rawi" {
+			t.Fatalf("unexpected decoded arabic result: %+v", decoded)
+		}
+	})
+}
+
+func TestArabicProsodyEdgeCases(t *testing.T) {
+	// Pronominal wasl suffixes (-ها, -هم, -هن, -هما, -ه) resolve rawi to stem consonant.
+	waslRes := prosody.Analyze(textnorm.LangAR, "ما بال عينك لا تجف دموعها\nوالشوق يوقظ في الدجى مسموعها")
+	if waslRes.Rawi != "ع" || waslRes.RhymeScheme != "AA" {
+		t.Fatalf("expected rawi ع for -ها wasl, got %+v", waslRes)
+	}
+
+	// Radical -ه after long vowel (مياه / شفاه) retains ه as rawi.
+	radHehRes := prosody.Analyze(textnorm.LangAR, "عذب حديثك مثل صافي مياه\nفالشعر نور فاض من شفاه")
+	if radHehRes.Rawi != "ه" || radHehRes.RhymeScheme != "AA" {
+		t.Fatalf("expected rawi ه for radical ه, got %+v", radHehRes)
+	}
+
+	// Feminine -ة resolves rawi to preceding consonant and stays distinct from bare consonant.
+	femRes := prosody.Analyze(textnorm.LangAR, "كانت لنا في الحي دار قريبة\nوالشمس تبدو في الدجى كالحبيب")
+	if femRes.RhymeScheme != "free" {
+		t.Fatalf("expected قريبة and الحبيب not to rhyme, got %+v", femRes)
+	}
+
+	// Single-letter edge word must not panic.
+	shortRes := prosody.Analyze(textnorm.LangAR, "و\nب")
+	if shortRes.LineCount != 2 || shortRes.RhymeScheme != "free" {
+		t.Fatalf("unexpected single-letter result: %+v", shortRes)
+	}
 }
 
 func TestUrduYehDistinctionAndTurkishCasingInProsody(t *testing.T) {
@@ -106,6 +164,33 @@ func TestProsodyAndSearchLatencyUnder5ms(t *testing.T) {
 	t.Logf("15k-char Analyze + NormalizeSearch avg latency: %v", avg)
 	if avg >= 5*time.Millisecond {
 		t.Fatalf("expected avg latency < 5ms for 15k-char poem, got %v", avg)
+	}
+}
+
+func TestArabicProsodyAndSearchLatencyUnder5ms(t *testing.T) {
+	stanza := "قفا نبك من ذكرى حبيب ومنزل\nبسقط اللوى بين الدخول فحومل\nفتوضح فالمقراة لم يعف رسمها\nلما نسجتها من جنوب وشمأل\n\n"
+	var sb strings.Builder
+	for sb.Len() < 14800 {
+		sb.WriteString(stanza)
+	}
+	poem := sb.String()
+	if len(poem) < 14500 || len(poem) > 16000 {
+		t.Fatalf("unexpected arabic poem length: %d", len(poem))
+	}
+
+	_ = prosody.Analyze(textnorm.LangAR, poem)
+	_ = textnorm.NormalizeSearch(textnorm.LangAR, poem)
+
+	const iters = 20
+	start := time.Now()
+	for i := 0; i < iters; i++ {
+		_ = prosody.Analyze(textnorm.LangAR, poem)
+		_ = textnorm.NormalizeSearch(textnorm.LangAR, poem)
+	}
+	avg := time.Since(start) / iters
+	t.Logf("15k-char Arabic Analyze + NormalizeSearch avg latency: %v", avg)
+	if avg >= 5*time.Millisecond {
+		t.Fatalf("expected avg latency < 5ms for 15k-char Arabic poem, got %v", avg)
 	}
 }
 
@@ -171,5 +256,12 @@ func BenchmarkAnalyzeBN(b *testing.B) {
 	poem := "সতত, হে নদ, তুমি পড় মোর মনে\nসতত তোমার কথা ভাবি এ বিরলে\nসতত যেমতি লোক নিশার স্বপনে\nশোনে মায়া-মন্ত্রধ্বনি তব কলকলে"
 	for i := 0; i < b.N; i++ {
 		_ = prosody.Analyze(textnorm.LangBN, poem)
+	}
+}
+
+func BenchmarkAnalyzeAR(b *testing.B) {
+	poem := "قِفَا نَبْكِ مِنْ ذِكْرَى حَبِيبٍ وَمَنْزِلِ\nبِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ\n\nفَتُوضِحَ فَالمِقْرَاةِ لَمْ يَعْفُ رَسْمُهَا\nلِمَا نَسَجَتْهَا مِنْ جَنُوبٍ وَشَمْأَلِ"
+	for i := 0; i < b.N; i++ {
+		_ = prosody.Analyze(textnorm.LangAR, poem)
 	}
 }

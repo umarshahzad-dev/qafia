@@ -92,7 +92,7 @@ Applied identically at write time (populating `search_text` and `normalized_tags
 - **Urdu (`ur`):** Detects repeating end-phrase **Radif** across rhyming couplets/lines, isolates preceding **Qafia** rhyme stem with Perso-Arabic vowel/consonant matching, identifies Ghazal *matla* (opening couplet) structure.
 - **Turkish (`tr`):** Exact Turkish vowel-count **Hece** meter (`7`, `8`, `11`, `14` syllable patterns + *durak* caesura hint) + end-rhyme **Redif / Uyak** split with Turkish `İ/ı` rules.
 - **Bengali (`bn`):** Line/stanza rhyme-scheme detection and Bengali syllable/*matra* rhythm pattern classification.
-- **Arabic (`ar` — M2):** Classical *qafiya* end-rhyme consonant (*rawi*) extraction.
+- **Arabic (`ar`):** Classical *qafiya* end-rhyme consonant (*rawi*) and *qafiya* scheme extraction (`qafiya_rawi`), handling *wasl* vowels/pronominal suffixes and feminine `-ة`.
 - Verified in CI against a version-controlled hand-labeled corpus (`internal/prosody/testdata/`, `>= 60` poems) reporting precision, recall, and F1.
 
 ### 4.3 Ranked Feed, Trending, Writers & Search (`internal/discovery`)
