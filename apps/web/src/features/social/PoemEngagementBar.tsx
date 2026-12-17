@@ -102,6 +102,11 @@ export function PoemEngagementBar({
 				"poem",
 				"user-poems",
 				"collection",
+				"feed-for-you",
+				"feed-following",
+				"explore",
+				"trending",
+				"search",
 			]);
 			setOptimisticLike({
 				fromLiked: poem.isLiked,
@@ -173,6 +178,11 @@ export function PoemEngagementBar({
 				"poem",
 				"user-poems",
 				"collection",
+				"feed-for-you",
+				"feed-following",
+				"explore",
+				"trending",
+				"search",
 			]);
 			setOptimisticRepost({
 				fromReposted: poem.isReposted,

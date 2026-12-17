@@ -10,6 +10,7 @@ import {
 } from "./features/auth/AuthRecoveryPages";
 import { CollectionPage } from "./features/collections/CollectionPage";
 import { WritePoemPage } from "./features/editor/WritePoemPage";
+import { ExplorePage } from "./features/feed/ExplorePage";
 import { HomePage } from "./features/home/HomePage";
 import {
 	NotFoundPage,
@@ -18,6 +19,7 @@ import {
 } from "./features/legal/LegalPages";
 import { PoemReaderPage } from "./features/poem/PoemReaderPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
 export function AppRoutes() {
@@ -25,6 +27,9 @@ export function AppRoutes() {
 		<Routes>
 			<Route element={<AppShell />}>
 				<Route path="/" element={<HomePage />} />
+				<Route path="/explore" element={<ExplorePage />} />
+				<Route path="/explore/:lang" element={<ExplorePage />} />
+				<Route path="/search" element={<SearchPage />} />
 				<Route path="/login" element={<LoginPage />} />
 				<Route path="/register" element={<RegisterPage />} />
 				<Route path="/forgot-password" element={<ForgotPasswordPage />} />

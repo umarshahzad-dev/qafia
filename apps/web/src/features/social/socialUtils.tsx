@@ -1,10 +1,14 @@
 import type {
 	CollectionDetail,
+	FollowingFeedItem,
 	Pagination,
 	Poem,
 	PrivateUser,
 	PublicProfile,
+	SearchResult,
+	Trending,
 	UserSummary,
+	WriterSummary,
 } from "@qafia/api-client";
 import type {
 	InfiniteData,
@@ -213,6 +217,122 @@ export function syncFollowCaches(
 			}),
 		};
 	});
+
+	for (const key of ["feed-for-you", "explore"] as const) {
+		queryClient.setQueriesData<
+			InfiniteData<{ data: Poem[]; pagination: Pagination }>
+		>({ queryKey: [key] }, (prev) => {
+			if (!prev) {
+				return prev;
+			}
+			return {
+				...prev,
+				pages: prev.pages.map((page) => ({
+					...page,
+					data: page.data.map((poem) =>
+						poem.author.id === targetUserId
+							? {
+									...poem,
+									author: { ...poem.author, isFollowing: nextFollowing },
+								}
+							: poem,
+					),
+				})),
+			};
+		});
+	}
+
+	queryClient.setQueriesData<
+		InfiniteData<{ data: FollowingFeedItem[]; pagination: Pagination }>
+	>({ queryKey: ["feed-following"] }, (prev) => {
+		if (!prev) {
+			return prev;
+		}
+		return {
+			...prev,
+			pages: prev.pages.map((page) => ({
+				...page,
+				data: page.data.map((item) =>
+					item.poem.author.id === targetUserId
+						? {
+								...item,
+								poem: {
+									...item.poem,
+									author: {
+										...item.poem.author,
+										isFollowing: nextFollowing,
+									},
+								},
+							}
+						: item,
+				),
+			})),
+		};
+	});
+
+	queryClient.setQueriesData<{ data: WriterSummary[]; pagination: Pagination }>(
+		{ queryKey: ["writers"] },
+		(prev) => {
+			if (!prev || !Array.isArray(prev.data)) {
+				return prev;
+			}
+			return {
+				...prev,
+				data: prev.data.map((writer) => {
+					if (writer.id !== targetUserId) {
+						return writer;
+					}
+					const delta =
+						writer.isFollowing === nextFollowing ? 0 : nextFollowing ? 1 : -1;
+					return {
+						...writer,
+						isFollowing: nextFollowing,
+						followersCount:
+							exactFollowersCount ?? Math.max(0, writer.followersCount + delta),
+					};
+				}),
+			};
+		},
+	);
+
+	queryClient.setQueriesData<
+		InfiniteData<{ data: SearchResult; pagination: Pagination }>
+	>({ queryKey: ["search"] }, (prev) => {
+		if (!prev) {
+			return prev;
+		}
+		return {
+			...prev,
+			pages: prev.pages.map((page) => ({
+				...page,
+				data: {
+					...page.data,
+					users: (page.data.users ?? []).map((writer) => {
+						if (writer.id !== targetUserId) {
+							return writer;
+						}
+						const delta =
+							writer.isFollowing === nextFollowing ? 0 : nextFollowing ? 1 : -1;
+						return {
+							...writer,
+							isFollowing: nextFollowing,
+							followersCount:
+								exactFollowersCount ??
+								Math.max(0, writer.followersCount + delta),
+						};
+					}),
+					poems: (page.data.poems ?? []).map((poem) =>
+						poem.author.id === targetUserId
+							? {
+									...poem,
+									author: { ...poem.author, isFollowing: nextFollowing },
+								}
+							: poem,
+					),
+				},
+			})),
+		};
+	});
 }
 
 export type PoemEngagementPatch = Partial<
@@ -267,6 +387,76 @@ export function syncPoemEngagementCaches(
 			})),
 		};
 	});
+
+	for (const key of ["feed-for-you", "explore"] as const) {
+		queryClient.setQueriesData<
+			InfiniteData<{ data: Poem[]; pagination: Pagination }>
+		>({ queryKey: [key] }, (prev) => {
+			if (!prev) {
+				return prev;
+			}
+			return {
+				...prev,
+				pages: prev.pages.map((page) => ({
+					...page,
+					data: page.data.map((item) =>
+						item.id === poemId ? { ...item, ...patch } : item,
+					),
+				})),
+			};
+		});
+	}
+
+	queryClient.setQueriesData<
+		InfiniteData<{ data: FollowingFeedItem[]; pagination: Pagination }>
+	>({ queryKey: ["feed-following"] }, (prev) => {
+		if (!prev) {
+			return prev;
+		}
+		return {
+			...prev,
+			pages: prev.pages.map((page) => ({
+				...page,
+				data: page.data.map((item) =>
+					item.poem.id === poemId
+						? { ...item, poem: { ...item.poem, ...patch } }
+						: item,
+				),
+			})),
+		};
+	});
+
+	queryClient.setQueriesData<Trending>({ queryKey: ["trending"] }, (prev) => {
+		if (!prev) {
+			return prev;
+		}
+		return {
+			...prev,
+			poems: (prev.poems ?? []).map((item) =>
+				item.id === poemId ? { ...item, ...patch } : item,
+			),
+		};
+	});
+
+	queryClient.setQueriesData<
+		InfiniteData<{ data: SearchResult; pagination: Pagination }>
+	>({ queryKey: ["search"] }, (prev) => {
+		if (!prev) {
+			return prev;
+		}
+		return {
+			...prev,
+			pages: prev.pages.map((page) => ({
+				...page,
+				data: {
+					...page.data,
+					poems: (page.data.poems ?? []).map((item) =>
+						item.id === poemId ? { ...item, ...patch } : item,
+					),
+				},
+			})),
+		};
+	});
 }
 
 export async function invalidateBlockedUserCaches(
@@ -283,6 +473,12 @@ export async function invalidateBlockedUserCaches(
 		queryClient.invalidateQueries({ queryKey: ["comment-replies"] }),
 		queryClient.invalidateQueries({ queryKey: ["follow-list"] }),
 		queryClient.invalidateQueries({ queryKey: ["blocked-users"] }),
+		queryClient.invalidateQueries({ queryKey: ["feed-for-you"] }),
+		queryClient.invalidateQueries({ queryKey: ["feed-following"] }),
+		queryClient.invalidateQueries({ queryKey: ["explore"] }),
+		queryClient.invalidateQueries({ queryKey: ["trending"] }),
+		queryClient.invalidateQueries({ queryKey: ["writers"] }),
+		queryClient.invalidateQueries({ queryKey: ["search"] }),
 	];
 	if (username) {
 		tasks.push(

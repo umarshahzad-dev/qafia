@@ -1,8 +1,11 @@
 import {
 	type ApiClient,
 	type Language,
+	type Poem,
 	type PrivateUser,
 	type Session,
+	type Trending,
+	type WriterSummary,
 	createApiClient,
 	extractApiErrorMessage,
 	normalizeApiBaseUrl,
@@ -28,6 +31,106 @@ const SAMPLE_LANGUAGES: Language[] = [
 	{ code: "bn", name: "Bengali", nativeName: "বাংলা", direction: "ltr" },
 	{ code: "ar", name: "Arabic", nativeName: "العربية", direction: "rtl" },
 ];
+
+const SAMPLE_POEM: Poem = {
+	id: "0194f2a8-1111-7d3e-8f4a-5b6c7d8e9f01",
+	author: {
+		id: "0194f2a8-2222-7d3e-8f4a-5b6c7d8e9f02",
+		username: "mir_taqi",
+		displayName: "Mir Taqi",
+		avatarUrl: null,
+		primaryLanguage: "ur",
+		isFollowing: false,
+	},
+	title: "شبِ فراق",
+	content: "رات بھر چاندنی سسکتی رہی\nیادِ یاراں میں دل دھڑکتا رہا",
+	language: "ur",
+	secondaryLanguages: [],
+	hashtags: ["ghazal"],
+	status: "published",
+	prosodyResult: {
+		language: "ur",
+		meter: { system: "urdu-bahar" },
+		rhymeScheme: "AA",
+		lineCount: 2,
+		stanzaCount: 1,
+	},
+	likesCount: 4,
+	commentsCount: 1,
+	repostsCount: 2,
+	isLiked: false,
+	isReposted: false,
+	publishedAt: "2026-12-15T00:00:00Z",
+	createdAt: "2026-12-15T00:00:00Z",
+	updatedAt: "2026-12-15T00:00:00Z",
+};
+
+const SAMPLE_TRENDING: Trending = {
+	language: "en",
+	windowHours: 24,
+	computedAt: "2026-12-17T10:00:00Z",
+	hashtags: [
+		{
+			normalizedTag: "ghazal",
+			displayTag: "ghazal",
+			poemCount: 5,
+			engagementScore: 42,
+		},
+	],
+	poems: [],
+};
+
+const SAMPLE_WRITER: WriterSummary = {
+	id: "0194f2a8-3333-7d3e-8f4a-5b6c7d8e9f03",
+	username: "parveen_s",
+	displayName: "Parveen Shakir",
+	avatarUrl: null,
+	bio: "Verse and fragrance.",
+	primaryLanguage: "ur",
+	selectedLanguages: ["ur", "en"],
+	poemsCount: 12,
+	followersCount: 84,
+	isFollowing: false,
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
+function createDiscoveryFetch(overrides?: {
+	forYou?: () => Response | Promise<Response>;
+	languages?: () => Response | Promise<Response>;
+}): typeof fetch {
+	return vi.fn<typeof fetch>().mockImplementation(async (input) => {
+		const url = input instanceof Request ? input.url : String(input);
+		if (url.includes("/api/v1/languages")) {
+			return overrides?.languages
+				? overrides.languages()
+				: jsonResponse({ data: SAMPLE_LANGUAGES });
+		}
+		if (url.includes("/api/v1/feeds/for-you")) {
+			return overrides?.forYou
+				? overrides.forYou()
+				: jsonResponse({
+						data: [SAMPLE_POEM],
+						pagination: { hasMore: false },
+					});
+		}
+		if (url.includes("/api/v1/trending")) {
+			return jsonResponse({ data: SAMPLE_TRENDING });
+		}
+		if (url.includes("/api/v1/discover/writers")) {
+			return jsonResponse({
+				data: [SAMPLE_WRITER],
+				pagination: { hasMore: false },
+			});
+		}
+		return jsonResponse({ data: [], pagination: { hasMore: false } });
+	});
+}
 
 function mockMatchMedia(prefersDark: boolean) {
 	Object.defineProperty(window, "matchMedia", {
@@ -118,12 +221,9 @@ describe("@qafia/api-client helpers", () => {
 	});
 
 	it("createApiClient requests /api/v1/languages without doubling /api/v1", async () => {
-		const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
-			new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-				status: 200,
-				headers: { "Content-Type": "application/json" },
-			}),
-		);
+		const fetchSpy = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(jsonResponse({ data: SAMPLE_LANGUAGES }));
 		const client = createApiClient("http://localhost:8080/api/v1", {
 			fetch: fetchSpy,
 		});
@@ -179,111 +279,61 @@ describe("Qafia Web Shell & Routes", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("renders Loading skeleton with aria-busy=true while fetching languages", async () => {
+	it("renders Loading skeleton with aria-busy=true while fetching For You feed", async () => {
 		const pendingClient = {
 			GET: vi.fn(() => new Promise(() => {})),
 		} as unknown as ApiClient;
 
 		renderAppAt("/", pendingClient);
-		const loadingRegion = screen.getByLabelText("Loading active languages");
+		const loadingRegion = screen.getByLabelText("Loading For You feed");
 		expect(loadingRegion.getAttribute("aria-busy")).toBe("true");
-		expect(screen.getAllByTestId("language-skeleton")).toHaveLength(5);
+		expect(screen.getAllByTestId("feed-poem-skeleton")).toHaveLength(3);
 	});
 
-	it("renders Populated language cards with explicit lang and dir attributes", async () => {
+	it("renders Populated Home feed with explicit RTL lang/dir attributes and live right rail", async () => {
 		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: vi.fn<typeof fetch>().mockResolvedValue(
-				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			),
+			fetch: createDiscoveryFetch(),
 		});
 
 		renderAppAt("/", client);
 
 		const main = screen.getByRole("main");
-		const urduNative = await within(main).findByText("اردو");
-		expect(urduNative.getAttribute("lang")).toBe("ur");
-		expect(urduNative.getAttribute("dir")).toBe("rtl");
-
-		const arabicNative = within(main).getByText("العربية");
-		expect(arabicNative.getAttribute("lang")).toBe("ar");
-		expect(arabicNative.getAttribute("dir")).toBe("rtl");
-
-		const turkishNative = within(main).getByText("Türkçe");
-		expect(turkishNative.getAttribute("lang")).toBe("tr");
-		expect(turkishNative.getAttribute("dir")).toBe("ltr");
-
-		const bengaliNative = within(main).getByText("বাংলা");
-		expect(bengaliNative.getAttribute("lang")).toBe("bn");
-		expect(bengaliNative.getAttribute("dir")).toBe("ltr");
+		const poemTitle = await within(main).findByText("شبِ فراق");
+		const heading = poemTitle.closest("h3");
+		expect(heading?.getAttribute("lang")).toBe("ur");
+		expect(heading?.getAttribute("dir")).toBe("rtl");
 
 		const rightRail = screen.getByLabelText(
 			"Reading preferences and legal links",
 		);
-		const railUrdu = within(rightRail).getByText("اردو").closest("li");
+		const railUrdu = (await within(rightRail).findByText("اردو")).closest("li");
 		expect(railUrdu?.getAttribute("lang")).toBe("ur");
 		expect(railUrdu?.getAttribute("dir")).toBe("rtl");
+		expect(await within(rightRail).findByText("#ghazal")).toBeTruthy();
+		expect(await within(rightRail).findByText("Parveen Shakir")).toBeTruthy();
 	});
 
-	it("renders Empty state message and Refresh button", async () => {
-		const fetchMock = vi
-			.fn<typeof fetch>()
-			.mockResolvedValueOnce(
-				new Response(JSON.stringify({ data: [] }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			)
-			.mockResolvedValueOnce(
-				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			);
+	it("renders Empty state message on Home feed and recovers on Retry after error", async () => {
+		let callCount = 0;
 		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: fetchMock,
-		});
-
-		renderAppAt("/", client);
-
-		expect(
-			await screen.findByText("No active languages configured yet."),
-		).toBeTruthy();
-
-		fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-		expect(
-			await within(screen.getByRole("main")).findByText("اردو"),
-		).toBeTruthy();
-	});
-
-	it("renders safe Error message and recovers on Retry", async () => {
-		const fetchMock = vi
-			.fn<typeof fetch>()
-			.mockResolvedValueOnce(
-				new Response(
-					JSON.stringify({
-						error: {
-							code: "SERVICE_UNAVAILABLE",
-							message: "Database unavailable.",
-							requestId: "req-42",
-						},
-					}),
-					{
-						status: 503,
-						headers: { "Content-Type": "application/json" },
-					},
-				),
-			)
-			.mockResolvedValueOnce(
-				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			);
-		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: fetchMock,
+			fetch: createDiscoveryFetch({
+				forYou: () => {
+					callCount += 1;
+					if (callCount === 1) {
+						return jsonResponse(
+							{
+								error: {
+									code: "SERVICE_UNAVAILABLE",
+									message: "Database unavailable.",
+									requestId: "req-42",
+								},
+							},
+							503,
+						);
+					}
+					return jsonResponse({ data: [], pagination: { hasMore: false } });
+				},
+			}),
 		});
 
 		renderAppAt("/", client);
@@ -293,20 +343,13 @@ describe("Qafia Web Shell & Routes", () => {
 		expect(alert.textContent).not.toContain("SERVICE_UNAVAILABLE");
 		expect(alert.textContent).not.toContain("{");
 
-		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-		expect(
-			await within(screen.getByRole("main")).findByText("اردو"),
-		).toBeTruthy();
+		fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("No poems in your feed yet.")).toBeTruthy();
 	});
 
 	it("switches theme light -> dark -> system, updates html data-theme, and persists qafia:theme", async () => {
 		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: vi.fn<typeof fetch>().mockResolvedValue(
-				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			),
+			fetch: createDiscoveryFetch(),
 		});
 
 		renderAppAt("/", client, true);
@@ -333,7 +376,7 @@ describe("Qafia Web Shell & Routes", () => {
 
 	it("renders /terms, /privacy, and 404 routes with back-to-home links", () => {
 		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: vi.fn<typeof fetch>(),
+			fetch: createDiscoveryFetch(),
 		});
 
 		renderAppAt("/terms", client);
@@ -369,14 +412,9 @@ describe("Qafia Web Shell & Routes", () => {
 		).toBe("/");
 	});
 
-	it("renders guest, authenticated user, and admin shell navigation slots", async () => {
+	it("renders guest, authenticated user, and admin shell navigation slots with unlocked Explore and mobile Search", async () => {
 		const client = createApiClient("http://localhost:8080/api/v1", {
-			fetch: vi.fn<typeof fetch>().mockResolvedValue(
-				new Response(JSON.stringify({ data: SAMPLE_LANGUAGES }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-			),
+			fetch: createDiscoveryFetch(),
 		});
 
 		renderAppAt("/", client);
@@ -391,6 +429,11 @@ describe("Qafia Web Shell & Routes", () => {
 		).toBe("/");
 		expect(
 			within(primaryNav)
+				.getByRole("link", { name: "Explore" })
+				.getAttribute("href"),
+		).toBe("/explore");
+		expect(
+			within(primaryNav)
 				.getByRole("link", { name: "Sign in" })
 				.getAttribute("href"),
 		).toBe("/login");
@@ -399,7 +442,6 @@ describe("Qafia Web Shell & Routes", () => {
 				.getByRole("link", { name: "Join" })
 				.getAttribute("href"),
 		).toBe("/register");
-		expect(within(primaryNav).getByText("Explore")).toBeTruthy();
 		expect(
 			within(primaryNav)
 				.getByRole("link", { name: "Write" })
@@ -408,9 +450,21 @@ describe("Qafia Web Shell & Routes", () => {
 		expect(within(primaryNav).getByText("Notifications")).toBeTruthy();
 		expect(within(primaryNav).queryByText("Admin")).toBeNull();
 
+		const mobileSearchLink = screen.getByRole("link", {
+			name: "Search poems and poets",
+		});
+		expect(mobileSearchLink.getAttribute("href")).toBe("/search");
+		expect(mobileSearchLink.className).toContain("min-h-11");
+		expect(mobileSearchLink.className).toContain("min-w-11");
+
 		const mobileNav = screen.getByRole("navigation", {
 			name: "Mobile navigation",
 		});
+		expect(
+			within(mobileNav)
+				.getByRole("link", { name: "Explore" })
+				.getAttribute("href"),
+		).toBe("/explore");
 		expect(
 			within(mobileNav)
 				.getByRole("link", { name: "Profile" })
@@ -425,6 +479,11 @@ describe("Qafia Web Shell & Routes", () => {
 			within(rightRail).getByRole("link", { name: "Privacy" }),
 		).toBeTruthy();
 		expect(await within(rightRail).findByText("اردو")).toBeTruthy();
+		expect(
+			within(rightRail).getByRole("searchbox", {
+				name: "Search poems and poets",
+			}),
+		).toBeTruthy();
 
 		cleanup();
 		renderAppAt("/", client, false, makeSession({ role: "user" }));
