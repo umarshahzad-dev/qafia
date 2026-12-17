@@ -1,7 +1,8 @@
 import { BrowserRouter, Route, Routes } from "react-router";
-import { RequireAuth } from "./app/auth";
+import { RequireAdmin, RequireAuth } from "./app/auth";
 import { AppProviders } from "./app/providers";
 import { AppShell } from "./app/shell";
+import { AdminReportsPage } from "./features/admin/AdminReportsPage";
 import { LoginPage, RegisterPage } from "./features/auth/AuthEntryPages";
 import {
 	ForgotPasswordPage,
@@ -69,6 +70,14 @@ export function AppRoutes() {
 						<RequireAuth>
 							<NotificationsPage />
 						</RequireAuth>
+					}
+				/>
+				<Route
+					path="/admin/reports"
+					element={
+						<RequireAdmin>
+							<AdminReportsPage />
+						</RequireAdmin>
 					}
 				/>
 				<Route path="/terms" element={<TermsPage />} />

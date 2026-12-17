@@ -501,6 +501,7 @@ describe("Qafia Web Shell & Routes", () => {
 				.getAttribute("href"),
 		).toBe("/settings");
 		expect(within(authPrimaryNav).queryByText("Admin")).toBeNull();
+		expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
 		const authMobileNav = screen.getByRole("navigation", {
 			name: "Mobile navigation",
 		});
@@ -515,6 +516,19 @@ describe("Qafia Web Shell & Routes", () => {
 		const adminPrimaryNav = screen.getByRole("navigation", {
 			name: "Primary navigation",
 		});
-		expect(within(adminPrimaryNav).getByText("Admin")).toBeTruthy();
+		expect(
+			within(adminPrimaryNav)
+				.getByRole("link", { name: "Admin" })
+				.getAttribute("href"),
+		).toBe("/admin/reports");
+		const adminLinks = screen.getAllByRole("link", { name: "Admin" });
+		expect(adminLinks).toHaveLength(2);
+		for (const link of adminLinks) {
+			expect(link.getAttribute("href")).toBe("/admin/reports");
+		}
+		const mobileHeaderAdminLink = adminLinks.find((link) =>
+			link.className.includes("min-h-11"),
+		);
+		expect(mobileHeaderAdminLink?.className).toContain("min-w-11");
 	});
 });

@@ -12,12 +12,13 @@ import {
 	useCallback,
 	useContext,
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { purgeAllDraftBackups } from "../features/editor/draftStorage";
 import { type ThemePreference, useApiClient, useTheme } from "./providers";
 
@@ -391,22 +392,26 @@ export function useAuth(): AuthContextValue {
 	return ctx;
 }
 
+function SessionLoadingSkeleton() {
+	return (
+		<section
+			aria-busy="true"
+			aria-label="Checking session"
+			className="space-y-4 rounded-xl border border-hairline bg-surface p-6"
+		>
+			<div className="h-5 w-32 animate-pulse rounded bg-subtle" />
+			<div className="h-8 w-56 animate-pulse rounded bg-subtle" />
+			<div className="h-24 animate-pulse rounded-xl bg-subtle" />
+		</section>
+	);
+}
+
 export function RequireAuth({ children }: { children: ReactNode }) {
 	const { status, accountDeleted } = useAuth();
 	const location = useLocation();
 
 	if (status === "loading") {
-		return (
-			<section
-				aria-busy="true"
-				aria-label="Checking session"
-				className="space-y-4 rounded-xl border border-hairline bg-surface p-6"
-			>
-				<div className="h-5 w-32 animate-pulse rounded bg-subtle" />
-				<div className="h-8 w-56 animate-pulse rounded bg-subtle" />
-				<div className="h-24 animate-pulse rounded-xl bg-subtle" />
-			</section>
-		);
+		return <SessionLoadingSkeleton />;
 	}
 
 	if (status !== "authenticated") {
@@ -416,6 +421,59 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 		const target = `${location.pathname}${location.search}`;
 		return (
 			<Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />
+		);
+	}
+
+	return <>{children}</>;
+}
+
+export function RequireAdmin({ children }: { children: ReactNode }) {
+	const { status, user, accountDeleted } = useAuth();
+	const location = useLocation();
+	const headingId = useId();
+
+	if (status === "loading") {
+		return <SessionLoadingSkeleton />;
+	}
+
+	if (status !== "authenticated" || !user) {
+		if (accountDeleted) {
+			return <Navigate to="/" replace />;
+		}
+		const target = `${location.pathname}${location.search}`;
+		return (
+			<Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />
+		);
+	}
+
+	if (user.role !== "admin") {
+		return (
+			<section
+				aria-labelledby={headingId}
+				className="space-y-4 rounded-xl border border-hairline bg-surface p-6 sm:p-8"
+			>
+				<p className="text-xs font-semibold uppercase tracking-widest text-danger">
+					403 Forbidden
+				</p>
+				<h1
+					id={headingId}
+					className="font-display text-2xl font-semibold tracking-tight text-ink"
+				>
+					403 Access Denied
+				</h1>
+				<p className="text-sm leading-relaxed text-muted">
+					Administrator privileges are required to view moderation reports and
+					audit logs.
+				</p>
+				<div>
+					<Link
+						to="/"
+						className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-surface transition-opacity hover:opacity-90"
+					>
+						Back to Home
+					</Link>
+				</div>
+			</section>
 		);
 	}
 
