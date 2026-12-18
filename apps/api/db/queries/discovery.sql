@@ -1,39 +1,112 @@
--- name: ListForYouHotPoems :many
-WITH candidate_poems AS (
+-- name: ListForYouHotPoemsFast :many
+WITH viewer_blocks AS MATERIALIZED (
+    SELECT blocked_id AS user_id FROM blocks
+    WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL AND blocker_id = sqlc.narg(viewer_id)::uuid
+    UNION ALL
+    SELECT blocker_id AS user_id FROM blocks
+    WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL AND blocked_id = sqlc.narg(viewer_id)::uuid
+),
+suspended_users AS MATERIALIZED (
+    SELECT id FROM users WHERE status <> 'active'
+),
+raw_candidates AS (
+    SELECT p.id, p.author_id, p.language, p.published_at, p.likes_count, p.comments_count, p.reposts_count
+    FROM poems p
+    WHERE p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
+      AND p.published_at >= sqlc.arg(anchor_ts)::timestamptz - INTERVAL '10 hours'
+      AND (p.published_at - sqlc.arg(anchor_ts)::timestamptz) <= INTERVAL '0 seconds'
+    UNION ALL
+    SELECT p.id, p.author_id, p.language, p.published_at, p.likes_count, p.comments_count, p.reposts_count
+    FROM poems p
+    WHERE p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
+      AND (1 + 2 * p.likes_count + 3 * p.comments_count + 4 * p.reposts_count) >= 20
+      AND p.published_at >= sqlc.arg(anchor_ts)::timestamptz - INTERVAL '28 hours'
+      AND p.published_at < sqlc.arg(anchor_ts)::timestamptz - INTERVAL '10 hours'
+    UNION ALL
+    SELECT p.id, p.author_id, p.language, p.published_at, p.likes_count, p.comments_count, p.reposts_count
+    FROM poems p
+    WHERE p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
+      AND (1 + 2 * p.likes_count + 3 * p.comments_count + 4 * p.reposts_count) >= 80
+      AND p.published_at >= sqlc.arg(anchor_ts)::timestamptz - INTERVAL '30 days'
+      AND p.published_at < sqlc.arg(anchor_ts)::timestamptz - INTERVAL '28 hours'
+),
+candidate_poems AS (
     SELECT
         p.id,
         p.published_at,
         (
             (
                 CASE
-                    WHEN p.language = sqlc.arg(primary_lang)::text THEN 2.0
-                    WHEN p.language = ANY(sqlc.arg(selected_langs)::text[]) THEN 1.3
-                    ELSE 0.4
+                    WHEN p.language = sqlc.arg(primary_lang)::text THEN 2.0::float8
+                    WHEN p.language = ANY(sqlc.arg(selected_langs)::text[]) THEN 1.3::float8
+                    ELSE 0.4::float8
                 END
-                * CASE WHEN f.following_id IS NOT NULL THEN 1.5 ELSE 1.0 END
-                * (1.0 + 2.0 * p.likes_count + 3.0 * p.comments_count + 4.0 * p.reposts_count)
-            ) / POWER(GREATEST(EXTRACT(EPOCH FROM (sqlc.arg(anchor_ts)::timestamptz - p.published_at)) / 3600.0, 0.0) + 2.0, 1.5)
+                * CASE WHEN f.following_id IS NOT NULL THEN 1.5::float8 ELSE 1.0::float8 END
+                * (1.0::float8 + 2.0::float8 * p.likes_count::float8 + 3.0::float8 * p.comments_count::float8 + 4.0::float8 * p.reposts_count::float8)
+            ) / POWER(GREATEST(EXTRACT(EPOCH FROM (sqlc.arg(anchor_ts)::timestamptz - p.published_at))::float8 / 3600.0::float8, 0.0::float8) + 2.0::float8, 1.5::float8)
+        )::float8 AS rank_score
+    FROM raw_candidates p
+    LEFT JOIN follows f
+        ON sqlc.narg(viewer_id)::uuid IS NOT NULL
+       AND f.follower_id = sqlc.narg(viewer_id)::uuid
+       AND f.following_id = p.author_id
+    WHERE p.author_id <> ALL(ARRAY(SELECT user_id FROM viewer_blocks))
+      AND p.author_id <> ALL(ARRAY(SELECT id FROM suspended_users))
+)
+SELECT c.id, c.rank_score, c.published_at
+FROM candidate_poems c
+WHERE (
+    sqlc.narg(cursor_score)::float8 IS NULL
+    OR c.rank_score < sqlc.narg(cursor_score)::float8
+    OR (c.rank_score = sqlc.narg(cursor_score)::float8 AND c.id < sqlc.narg(cursor_id)::uuid)
+)
+ORDER BY c.rank_score DESC, c.id DESC
+LIMIT sqlc.arg(page_limit);
+
+-- name: ListForYouHotPoems :many
+WITH viewer_blocks AS MATERIALIZED (
+    SELECT blocked_id AS user_id FROM blocks
+    WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL AND blocker_id = sqlc.narg(viewer_id)::uuid
+    UNION ALL
+    SELECT blocker_id AS user_id FROM blocks
+    WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL AND blocked_id = sqlc.narg(viewer_id)::uuid
+),
+suspended_users AS MATERIALIZED (
+    SELECT id FROM users WHERE status <> 'active'
+),
+candidate_poems AS (
+    SELECT
+        p.id,
+        p.published_at,
+        (
+            (
+                CASE
+                    WHEN p.language = sqlc.arg(primary_lang)::text THEN 2.0::float8
+                    WHEN p.language = ANY(sqlc.arg(selected_langs)::text[]) THEN 1.3::float8
+                    ELSE 0.4::float8
+                END
+                * CASE WHEN f.following_id IS NOT NULL THEN 1.5::float8 ELSE 1.0::float8 END
+                * (1.0::float8 + 2.0::float8 * p.likes_count::float8 + 3.0::float8 * p.comments_count::float8 + 4.0::float8 * p.reposts_count::float8)
+            ) / POWER(GREATEST(EXTRACT(EPOCH FROM (sqlc.arg(anchor_ts)::timestamptz - p.published_at))::float8 / 3600.0::float8, 0.0::float8) + 2.0::float8, 1.5::float8)
         )::float8 AS rank_score
     FROM poems p
-    JOIN users u ON u.id = p.author_id
     LEFT JOIN follows f
         ON sqlc.narg(viewer_id)::uuid IS NOT NULL
        AND f.follower_id = sqlc.narg(viewer_id)::uuid
        AND f.following_id = p.author_id
     WHERE p.status = 'published'
       AND p.is_hidden = FALSE
-      AND u.status = 'active'
       AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
-      AND p.published_at <= sqlc.arg(anchor_ts)::timestamptz
       AND p.published_at >= sqlc.arg(anchor_ts)::timestamptz - INTERVAL '30 days'
-      AND (
-          sqlc.narg(viewer_id)::uuid IS NULL
-          OR NOT EXISTS (
-              SELECT 1 FROM blocks b
-              WHERE (b.blocker_id = sqlc.narg(viewer_id)::uuid AND b.blocked_id = p.author_id)
-                 OR (b.blocker_id = p.author_id AND b.blocked_id = sqlc.narg(viewer_id)::uuid)
-          )
-      )
+      AND (p.published_at - sqlc.arg(anchor_ts)::timestamptz) <= INTERVAL '0 seconds'
+      AND p.author_id <> ALL(ARRAY(SELECT user_id FROM viewer_blocks))
+      AND p.author_id <> ALL(ARRAY(SELECT id FROM suspended_users))
 )
 SELECT c.id, c.rank_score, c.published_at
 FROM candidate_poems c
@@ -164,8 +237,8 @@ WITH candidate_poems AS (
         p.id,
         p.published_at,
         (
-            (1.0 + 2.0 * p.likes_count + 3.0 * p.comments_count + 4.0 * p.reposts_count)
-            / POWER(GREATEST(EXTRACT(EPOCH FROM (sqlc.arg(anchor_ts)::timestamptz - p.published_at)) / 3600.0, 0.0) + 2.0, 1.5)
+            (1.0::float8 + 2.0::float8 * p.likes_count::float8 + 3.0::float8 * p.comments_count::float8 + 4.0::float8 * p.reposts_count::float8)
+            / POWER(GREATEST(EXTRACT(EPOCH FROM (sqlc.arg(anchor_ts)::timestamptz - p.published_at))::float8 / 3600.0::float8, 0.0::float8) + 2.0::float8, 1.5::float8)
         )::float8 AS pop_score
     FROM poems p
     JOIN users u ON u.id = p.author_id
@@ -184,13 +257,17 @@ WITH candidate_poems AS (
                 AND h.normalized_tag = sqlc.narg(normalized_tag)::text
           )
       )
-      AND (
-          sqlc.narg(viewer_id)::uuid IS NULL
-          OR NOT EXISTS (
-              SELECT 1 FROM blocks b
-              WHERE (b.blocker_id = sqlc.narg(viewer_id)::uuid AND b.blocked_id = p.author_id)
-                 OR (b.blocker_id = p.author_id AND b.blocked_id = sqlc.narg(viewer_id)::uuid)
-          )
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = sqlc.narg(viewer_id)::uuid
+            AND b.blocked_id = p.author_id
+      )
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = p.author_id
+            AND b.blocked_id = sqlc.narg(viewer_id)::uuid
       )
 )
 SELECT c.id, c.pop_score, c.published_at
@@ -297,12 +374,16 @@ ORDER BY w.writer_score DESC, w.id DESC
 LIMIT sqlc.arg(page_limit);
 
 -- name: SearchPoems :many
-WITH matched_poems AS (
+WITH fts_matches AS MATERIALIZED (
     SELECT
         p.id,
         (
-            ts_rank_cd(p.search_vector, plainto_tsquery('simple', sqlc.arg(norm_query)::text)) * 2.0
-            + similarity(p.search_text, sqlc.arg(norm_query)::text)
+            1.0::float8
+            + CASE
+                WHEN to_tsvector('simple', p.title) @@ plainto_tsquery('simple', sqlc.arg(norm_query)::text) THEN 1.5::float8
+                ELSE 0.0::float8
+              END
+            + LN(1.0::float8 + p.likes_count::float8 + 2.0::float8 * p.comments_count::float8 + 2.0::float8 * p.reposts_count::float8) * 0.2::float8
         )::float8 AS relevance
     FROM poems p
     JOIN users u ON u.id = p.author_id
@@ -310,18 +391,49 @@ WITH matched_poems AS (
       AND p.is_hidden = FALSE
       AND u.status = 'active'
       AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
-      AND (
-          p.search_vector @@ plainto_tsquery('simple', sqlc.arg(norm_query)::text)
-          OR p.search_text % sqlc.arg(norm_query)::text
+      AND p.search_vector @@ plainto_tsquery('simple', sqlc.arg(norm_query)::text)
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = sqlc.narg(viewer_id)::uuid
+            AND b.blocked_id = p.author_id
       )
-      AND (
-          sqlc.narg(viewer_id)::uuid IS NULL
-          OR NOT EXISTS (
-              SELECT 1 FROM blocks b
-              WHERE (b.blocker_id = sqlc.narg(viewer_id)::uuid AND b.blocked_id = p.author_id)
-                 OR (b.blocker_id = p.author_id AND b.blocked_id = sqlc.narg(viewer_id)::uuid)
-          )
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = p.author_id
+            AND b.blocked_id = sqlc.narg(viewer_id)::uuid
       )
+),
+trgm_fallback AS (
+    SELECT
+        p.id,
+        similarity(lower(p.title), sqlc.arg(norm_query)::text)::float8 AS relevance
+    FROM poems p
+    JOIN users u ON u.id = p.author_id
+    WHERE NOT EXISTS (SELECT 1 FROM fts_matches)
+      AND p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND u.status = 'active'
+      AND (sqlc.narg(lang_filter)::text IS NULL OR p.language = sqlc.narg(lang_filter)::text)
+      AND lower(p.title) % sqlc.arg(norm_query)::text
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = sqlc.narg(viewer_id)::uuid
+            AND b.blocked_id = p.author_id
+      )
+      AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+            AND b.blocker_id = p.author_id
+            AND b.blocked_id = sqlc.narg(viewer_id)::uuid
+      )
+),
+matched_poems AS (
+    SELECT id, relevance FROM fts_matches
+    UNION ALL
+    SELECT id, relevance FROM trgm_fallback
 )
 SELECT m.id, m.relevance
 FROM matched_poems m
@@ -464,13 +576,17 @@ WHERE p.id = ANY(sqlc.arg(poem_ids)::uuid[])
   AND p.status = 'published'
   AND p.is_hidden = FALSE
   AND u.status = 'active'
-  AND (
-      sqlc.narg(viewer_id)::uuid IS NULL
-      OR NOT EXISTS (
-          SELECT 1 FROM blocks b
-          WHERE (b.blocker_id = sqlc.narg(viewer_id)::uuid AND b.blocked_id = p.author_id)
-             OR (b.blocker_id = p.author_id AND b.blocked_id = sqlc.narg(viewer_id)::uuid)
-      )
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+        AND b.blocker_id = sqlc.narg(viewer_id)::uuid
+        AND b.blocked_id = p.author_id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE sqlc.narg(viewer_id)::uuid IS NOT NULL
+        AND b.blocker_id = p.author_id
+        AND b.blocked_id = sqlc.narg(viewer_id)::uuid
   );
 
 -- name: GetDiscoveryUsersByIDs :many

@@ -26,6 +26,7 @@ const (
 	maxSearchQueryRunes = 100
 	maxHashtagRunes     = 30
 	searchAllUserLimit  = 5
+	forYouFastMinScore  = 1.5
 )
 
 type storedAIAnalysisPayload struct {
@@ -116,18 +117,44 @@ func (s *Service) GetForYouFeed(ctx context.Context, viewer *auth.Principal, in 
 			cursorID = uuid.NullUUID{UUID: *cursor.ID, Valid: true}
 		}
 
-		hotRows, err := s.queries.ListForYouHotPoems(ctx, db.ListForYouHotPoemsParams{
-			PrimaryLang:   primaryLang,
-			SelectedLangs: selectedLangs,
-			ViewerID:      viewerID,
-			LangFilter:    langParam,
-			AnchorTs:      anchorTS,
-			CursorScore:   cursorScore,
-			CursorID:      cursorID,
-			PageLimit:     limit + 1,
-		})
-		if err != nil {
-			return PoemListResult{}, platform.Internal(fmt.Errorf("list for-you hot poems: %w", err))
+		var hotRows []db.ListForYouHotPoemsRow
+		var err error
+		if cursor == nil || cursor.Score == nil || *cursor.Score >= forYouFastMinScore {
+			fastRows, fastErr := s.queries.ListForYouHotPoemsFast(ctx, db.ListForYouHotPoemsFastParams{
+				PrimaryLang:   primaryLang,
+				SelectedLangs: selectedLangs,
+				ViewerID:      viewerID,
+				LangFilter:    langParam,
+				AnchorTs:      anchorTS,
+				CursorScore:   cursorScore,
+				CursorID:      cursorID,
+				PageLimit:     limit + 1,
+			})
+			if fastErr != nil {
+				return PoemListResult{}, platform.Internal(fmt.Errorf("list for-you hot poems fast: %w", fastErr))
+			}
+			// Only trust the upper-bound pruned fast pass when it fills limit+1 rows above the guarantee floor.
+			if len(fastRows) > int(limit) && fastRows[len(fastRows)-1].RankScore >= forYouFastMinScore {
+				hotRows = make([]db.ListForYouHotPoemsRow, len(fastRows))
+				for i, r := range fastRows {
+					hotRows[i] = db.ListForYouHotPoemsRow(r)
+				}
+			}
+		}
+		if hotRows == nil {
+			hotRows, err = s.queries.ListForYouHotPoems(ctx, db.ListForYouHotPoemsParams{
+				PrimaryLang:   primaryLang,
+				SelectedLangs: selectedLangs,
+				ViewerID:      viewerID,
+				LangFilter:    langParam,
+				AnchorTs:      anchorTS,
+				CursorScore:   cursorScore,
+				CursorID:      cursorID,
+				PageLimit:     limit + 1,
+			})
+			if err != nil {
+				return PoemListResult{}, platform.Internal(fmt.Errorf("list for-you hot poems: %w", err))
+			}
 		}
 
 		if len(hotRows) > int(limit) {

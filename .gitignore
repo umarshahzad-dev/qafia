@@ -26,6 +26,9 @@ apps/api/seed.exe
 playwright-report/
 test-results/
 
+# Benchmarks (ephemeral JWT pool)
+benchmarks/k6/.tokens.json
+
 # OS & IDE junk
 .DS_Store
 Thumbs.db
