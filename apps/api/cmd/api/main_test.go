@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 	apidb "github.com/umarshahzad-dev/qafia/apps/api/db"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
 )
@@ -145,4 +149,117 @@ func TestPromoteAdminCLI(t *testing.T) {
 			t.Fatalf("promoted user role = %q, want admin", role)
 		}
 	})
+}
+
+func TestEmbeddedWorkerLifecycle(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	pgContainer, err := postgres.Run(ctx,
+		"postgres:16-alpine",
+		postgres.WithDatabase("qafia_test"),
+		postgres.WithUsername("qafia"),
+		postgres.WithPassword("qafia"),
+		postgres.BasicWaitStrategies(),
+	)
+	if err != nil {
+		t.Fatalf("start postgres container: %v", err)
+	}
+	t.Cleanup(func() {
+		if termErr := testcontainers.TerminateContainer(pgContainer); termErr != nil {
+			t.Errorf("terminate postgres container: %v", termErr)
+		}
+	})
+
+	redisContainer, err := tcredis.Run(ctx, "redis:7-alpine")
+	if err != nil {
+		t.Fatalf("start redis container: %v", err)
+	}
+	t.Cleanup(func() {
+		if termErr := testcontainers.TerminateContainer(redisContainer); termErr != nil {
+			t.Errorf("terminate redis container: %v", termErr)
+		}
+	})
+
+	pgURL, err := pgContainer.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		t.Fatalf("postgres connection string: %v", err)
+	}
+	redisURL, err := redisContainer.ConnectionString(ctx)
+	if err != nil {
+		t.Fatalf("redis connection string: %v", err)
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("allocate ephemeral port: %v", err)
+	}
+	port := fmt.Sprintf("%d", ln.Addr().(*net.TCPAddr).Port)
+	_ = ln.Close()
+
+	env := map[string]string{
+		"APP_ENV":           "development",
+		"PORT":              port,
+		"APP_BASE_URL":      "http://localhost:5173",
+		"ALLOWED_ORIGINS":   "http://localhost:5173",
+		"COOKIE_SECURE":     "false",
+		"EMBED_WORKER":      "true",
+		"DATABASE_URL":      pgURL,
+		"REDIS_URL":         redisURL,
+		"JWT_ACCESS_SECRET": "dev-only-change-me-32-byte-secret-key",
+		"S3_BUCKET":         "qafia-media",
+		"S3_REGION":         "us-east-1",
+		"MAIL_PROVIDER":     "smtp",
+		"SMTP_ADDR":         "127.0.0.1:1025",
+		"MAIL_FROM":         "Qafia <no-reply@qafia.local>",
+	}
+
+	runCtx, runCancel := context.WithCancel(ctx)
+	defer runCancel()
+
+	var logBuf bytes.Buffer
+	var stdout bytes.Buffer
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- run(runCtx, nil, func(k string) string { return env[k] }, platform.NewLogger(&logBuf), &stdout)
+	}()
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	readyURL := "http://127.0.0.1:" + port + "/readyz"
+	deadline := time.Now().Add(20 * time.Second)
+	ready := false
+	for time.Now().Before(deadline) {
+		resp, reqErr := client.Get(readyURL)
+		if reqErr == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				ready = true
+				break
+			}
+		}
+		select {
+		case runErr := <-errCh:
+			t.Fatalf("api exited before /readyz succeeded: %v\nlogs:\n%s", runErr, logBuf.String())
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
+	if !ready {
+		runCancel()
+		t.Fatalf("timed out waiting for /readyz; logs:\n%s", logBuf.String())
+	}
+
+	runCancel()
+	select {
+	case runErr := <-errCh:
+		if runErr != nil {
+			t.Fatalf("expected clean shutdown, got error: %v\nlogs:\n%s", runErr, logBuf.String())
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatalf("timed out waiting for embedded worker shutdown; logs:\n%s", logBuf.String())
+	}
+
+	logs := logBuf.String()
+	if !strings.Contains(logs, "embedded worker started") || !strings.Contains(logs, "worker runner stopped") {
+		t.Fatalf("expected embedded worker lifecycle logs, got:\n%s", logs)
+	}
 }

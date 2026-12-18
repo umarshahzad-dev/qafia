@@ -10,13 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hibiken/asynq"
-	"github.com/umarshahzad-dev/qafia/apps/api/internal/ai"
-	"github.com/umarshahzad-dev/qafia/apps/api/internal/db"
-	"github.com/umarshahzad-dev/qafia/apps/api/internal/discovery"
-	"github.com/umarshahzad-dev/qafia/apps/api/internal/notifications"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/platform"
-	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/workerapp"
 )
 
 func main() {
@@ -35,11 +30,6 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 	cfg, err := platform.LoadWorkerConfig(getenv)
 	if err != nil {
 		return fmt.Errorf("load worker config: %w", err)
-	}
-
-	mailer, err := platform.NewEmailSender(cfg)
-	if err != nil {
-		return fmt.Errorf("init email sender: %w", err)
 	}
 
 	bootCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -64,82 +54,16 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) e
 		_ = redisClient.Close()
 	}()
 
-	redisOpt, err := asynq.ParseRedisURI(cfg.RedisURL)
+	runner, err := workerapp.Start(bootCtx, cfg, pool, redisClient, s3Client, logger)
 	if err != nil {
-		return fmt.Errorf("parse redis uri: %w", err)
+		return err
 	}
+	defer runner.Shutdown()
 
-	queries := db.New(pool)
-	orphanCleaner := users.NewOrphanMediaCleaner(queries, s3Client, logger)
-	trendingRefresher := discovery.NewTrendingRefresher(queries, redisClient, logger)
-	notificationsCleaner := notifications.NewRetentionCleaner(queries)
-	sseBroker := platform.NewSSEBroker(redisClient, logger)
-	notifSvc := notifications.NewService(queries, redisClient, sseBroker, cfg.S3PublicBaseURL, logger)
-	aiProvider := ai.NewGeminiProvider(cfg.GeminiAPIKey, cfg.GeminiModel)
-	aiWorker := ai.NewWorker(pool, queries, aiProvider, sseBroker, notifSvc, logger)
-
-	srv := asynq.NewServer(redisOpt, asynq.Config{
-		Concurrency:    10,
-		RetryDelayFunc: platform.WorkerRetryDelay,
-	})
-	mux := platform.NewWorkerMuxWithHandlers(
-		cfg.AppBaseURL,
-		mailer,
-		s3Client,
-		platform.WorkerHandlers{
-			OrphanMediaCleaner:   orphanCleaner,
-			TrendingRefresher:    trendingRefresher.RefreshAll,
-			NotificationsCleaner: notificationsCleaner,
-			AIAnalysisHandler:    aiWorker.HandleAnalysisTask,
-			AIGenerateHandler:    aiWorker.HandleGenerateTask,
-		},
-		logger,
-	)
-
-	scheduler := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{
-		Location: time.UTC,
-	})
-	if _, err := scheduler.Register(
-		"0 3 * * *",
-		asynq.NewTask(platform.TaskTypeMediaCleanupOrphans, nil),
-		asynq.MaxRetry(3),
-		asynq.Timeout(5*time.Minute),
-	); err != nil {
-		return fmt.Errorf("register orphan media cleanup cron: %w", err)
-	}
-	if _, err := scheduler.Register(
-		"*/15 * * * *",
-		asynq.NewTask(platform.TaskTypeDiscoveryRefreshTrending, nil),
-		asynq.MaxRetry(3),
-		asynq.Timeout(2*time.Minute),
-	); err != nil {
-		return fmt.Errorf("register discovery trending refresh cron: %w", err)
-	}
-	if _, err := scheduler.Register(
-		"30 3 * * *",
-		asynq.NewTask(platform.TaskTypeNotificationsCleanup, nil),
-		asynq.MaxRetry(3),
-		asynq.Timeout(5*time.Minute),
-	); err != nil {
-		return fmt.Errorf("register notifications cleanup cron: %w", err)
-	}
-
-	if err := srv.Start(mux); err != nil {
-		return fmt.Errorf("start asynq server: %w", err)
-	}
-	if err := scheduler.Start(); err != nil {
-		srv.Shutdown()
-		return fmt.Errorf("start asynq scheduler: %w", err)
-	}
-	if err := trendingRefresher.RefreshAll(bootCtx); err != nil {
-		logger.Warn("worker_trending_warmup_failed", "error", err)
-	}
 	logger.Info("worker process started", "env", cfg.AppEnv)
 
 	<-ctx.Done()
 	logger.Info("worker process shutting down")
-	scheduler.Shutdown()
-	srv.Shutdown()
-	logger.Info("worker process stopped")
+	runner.Shutdown()
 	return nil
 }

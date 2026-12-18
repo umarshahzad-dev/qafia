@@ -269,7 +269,7 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 		if errResp != nil {
 			return nil, errResp
 		}
-		return buildSessionOutput(res, cfg.CookieSecure), nil
+		return buildSessionOutput(res, cfg.CookieSecure, cfg.CookieSameSite), nil
 	})
 
 	huma.Register(authGroup, huma.Operation{
@@ -289,7 +289,7 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 		if errResp != nil {
 			return nil, errResp
 		}
-		return buildSessionOutput(res, cfg.CookieSecure), nil
+		return buildSessionOutput(res, cfg.CookieSecure, cfg.CookieSameSite), nil
 	})
 
 	huma.Register(authGroup, huma.Operation{
@@ -306,11 +306,11 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 		res, clearCookie, errResp := svc.Refresh(ctx, rawCookie, metadataFromContext(ctx))
 		if errResp != nil {
 			if clearCookie {
-				errResp = errResp.WithHeader("Set-Cookie", buildClearRefreshCookie(cfg.CookieSecure))
+				errResp = errResp.WithHeader("Set-Cookie", BuildClearRefreshCookie(cfg.CookieSecure, cfg.CookieSameSite))
 			}
 			return nil, errResp
 		}
-		return buildSessionOutput(res, cfg.CookieSecure), nil
+		return buildSessionOutput(res, cfg.CookieSecure, cfg.CookieSameSite), nil
 	})
 
 	huma.Register(authGroup, huma.Operation{
@@ -329,7 +329,7 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 			return nil, errResp
 		}
 		return &LogoutOutput{
-			SetCookie: buildClearRefreshCookie(cfg.CookieSecure),
+			SetCookie: BuildClearRefreshCookie(cfg.CookieSecure, cfg.CookieSameSite),
 		}, nil
 	})
 
@@ -482,7 +482,7 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 		if errResp != nil {
 			return nil, errResp
 		}
-		return buildSessionOutput(res, cfg.CookieSecure), nil
+		return buildSessionOutput(res, cfg.CookieSecure, cfg.CookieSameSite), nil
 	})
 
 	huma.Register(v1, huma.Operation{
@@ -508,20 +508,28 @@ func RegisterRoutes(v1 *huma.Group, svc *Service, limiter *platform.RateLimiter,
 			return nil, errResp
 		}
 		return &LogoutOutput{
-			SetCookie: buildClearRefreshCookie(cfg.CookieSecure),
+			SetCookie: BuildClearRefreshCookie(cfg.CookieSecure, cfg.CookieSameSite),
 		}, nil
 	})
 }
 
-func buildSessionOutput(res Result, cookieSecure bool) *SessionOutput {
+func resolveCookieSameSite(sameSite http.SameSite) http.SameSite {
+	if sameSite == 0 {
+		return http.SameSiteLaxMode
+	}
+	return sameSite
+}
+
+func buildSessionOutput(res Result, cookieSecure bool, sameSite http.SameSite) *SessionOutput {
 	out := &SessionOutput{
-		SetCookie: buildRefreshCookie(res.RefreshToken, cookieSecure),
+		SetCookie: BuildRefreshCookie(res.RefreshToken, cookieSecure, sameSite),
 	}
 	out.Body.Data = res.Session
 	return out
 }
 
-func buildRefreshCookie(rawToken string, secure bool) string {
+// BuildRefreshCookie formats the HttpOnly refresh token Set-Cookie header value.
+func BuildRefreshCookie(rawToken string, secure bool, sameSite http.SameSite) string {
 	return (&http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    rawToken,
@@ -529,11 +537,12 @@ func buildRefreshCookie(rawToken string, secure bool) string {
 		MaxAge:   int(RefreshTokenTTL.Seconds()),
 		HttpOnly: true,
 		Secure:   secure,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: resolveCookieSameSite(sameSite),
 	}).String()
 }
 
-func buildClearRefreshCookie(secure bool) string {
+// BuildClearRefreshCookie formats the expired Set-Cookie header value used to clear refresh cookies.
+func BuildClearRefreshCookie(secure bool, sameSite http.SameSite) string {
 	return (&http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    "",
@@ -541,7 +550,7 @@ func buildClearRefreshCookie(secure bool) string {
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   secure,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: resolveCookieSameSite(sameSite),
 	}).String()
 }
 

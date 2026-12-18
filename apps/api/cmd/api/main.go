@@ -30,6 +30,7 @@ import (
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/poems"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/social"
 	"github.com/umarshahzad-dev/qafia/apps/api/internal/users"
+	"github.com/umarshahzad-dev/qafia/apps/api/internal/workerapp"
 )
 
 func main() {
@@ -127,6 +128,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 	adminSvc := admin.NewService(pool, queries, logger)
 	adminSvc.WithSSERevoker(sseBroker.RevokeUserStream)
 
+	var workerRunner *workerapp.Runner
+	if cfg.EmbedWorker {
+		workerRunner, err = workerapp.Start(bootCtx, cfg, pool, redisClient, s3Client, logger)
+		if err != nil {
+			return fmt.Errorf("start embedded worker: %w", err)
+		}
+		defer workerRunner.Shutdown()
+		logger.Info("embedded worker started", "env", cfg.AppEnv)
+	}
+
 	router := platform.NewRouter(platform.Dependencies{
 		Config:      cfg,
 		Logger:      logger,
@@ -185,6 +196,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("graceful shutdown failed: %w", err)
 	}
+	workerRunner.Shutdown()
 	logger.Info("api server stopped")
 	return nil
 }
