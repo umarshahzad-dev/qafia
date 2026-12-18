@@ -15,7 +15,6 @@
 - Not a live audio/video conferencing platform (Majlis is deferred).
 - Not an unrestricted AI poetry mill (AI drafts never auto-publish; AI authorship/authenticity scoring is explicitly excluded).
 - Not a monetization/ad-boost platform yet (payments and boosts are deferred).
-- Never implement, stub, or create schema fields for anything listed in `docs/DEFERRED.md`.
 
 ## 3. Ubiquitous Domain Vocabulary
 

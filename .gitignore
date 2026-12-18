@@ -36,3 +36,9 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Local-only AI specs & internal QA/backlog notes
+specs/
+AGENTS.md
+docs/DEFERRED.md
+docs/MANUAL_TEST_GUIDE.md

@@ -1,13 +1,13 @@
 # Qafia — Software Architecture, Security & Operations
 
 > Concrete technical blueprint. Every tool, boundary, env var, rate limit, and failure mode is locked. Zero TBDs.
-> **Mandatory Linked Specs:** Before slicing or implementing any database or HTTP feature, always read `specs/data-model.md` and `specs/api-contract.md` alongside this file.
+> **Linked Docs:** See [`docs/DATA_MODEL.md`](DATA_MODEL.md) and [`docs/API_CONTRACT.md`](API_CONTRACT.md) alongside this file.
 
 ## 1. Architecture Style
 
 - **Modular Monolith (Single Go Codebase + Worker Process):** One clean Go codebase (`apps/api`) organized into vertical domain modules with strict package boundaries. HTTP API (`cmd/api`) and `asynq` background worker (`cmd/worker`) compile from the same module and run side by side in Docker Compose.
 - **Contract-First API:** Huma v2 generates `openapi.yaml` (OpenAPI 3.1) directly from Go request/response structs; `packages/api-client` generates typed TypeScript clients for `apps/web` via `openapi-typescript`. Zero manual schema duplication.
-- **Custom Huma Error Envelope:** Override `huma.NewError` in `internal/platform/apperror.go` so all validation and domain errors serialize strictly to `specs/api-contract.md`'s `{ error: { code, message, fields?, requestId } }` envelope (do not use default RFC 9457 Problem Details).
+- **Custom Huma Error Envelope:** Override `huma.NewError` in `internal/platform/apperror.go` so all validation and domain errors serialize strictly to `docs/API_CONTRACT.md`'s `{ error: { code, message, fields?, requestId } }` envelope (do not use default RFC 9457 Problem Details).
 - **No Premature Microservices:** All domain state lives in PostgreSQL 16; Redis 7 handles queues, rate limiting, trending cache, notification dedupe, and SSE Pub/Sub.
 
 ## 2. Locked Tech Stack
@@ -32,12 +32,10 @@
 
 ```text
 qafia/
-├── AGENTS.md
 ├── Makefile                     # Single entry: make up, make gen, make check, make e2e, make promote-admin
 ├── docker-compose.yml           # postgres, redis, minio, mailpit, api, worker, web
 ├── .env.example                 # Authoritative env var template (zero real secrets)
-├── specs/                       # Active agent source-of-truth specs
-├── docs/DEFERRED.md             # Parking lot (strictly ignored by agents)
+├── docs/                        # Architecture, data model, API contract, features, deployment
 ├── packages/api-client/         # Generated TS types & fetch client from openapi.yaml
 └── apps/
     ├── api/
