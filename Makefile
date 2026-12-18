@@ -1,4 +1,4 @@
-.PHONY: up gen check e2e promote-admin bench
+.PHONY: up gen check e2e promote-admin bench backup-drill
 
 up:
 	docker compose up -d --build
@@ -33,3 +33,6 @@ bench:
 	cd apps/api && JWT_ACCESS_SECRET="$(BENCH_JWT_SECRET)" go run ./cmd/bench tokens --db "$(BENCH_DB_URL)" --out ../../benchmarks/k6/.tokens.json
 	MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway -e API_BASE_URL="$(BENCH_API_URL)" -v "$(CURDIR)/benchmarks/k6:/scripts" -w /scripts grafana/k6 run --summary-trend-stats="avg,min,med,p(90),p(95),p(99),max" /scripts/for-you.js
 	MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway -e API_BASE_URL="$(BENCH_API_URL)" -v "$(CURDIR)/benchmarks/k6:/scripts" -w /scripts grafana/k6 run --summary-trend-stats="avg,min,med,p(90),p(95),p(99),max" /scripts/search.js
+
+backup-drill:
+	sh scripts/backup-restore-drill.sh

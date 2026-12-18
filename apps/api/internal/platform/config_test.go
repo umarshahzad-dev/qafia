@@ -1,8 +1,12 @@
 package platform
 
 import (
+	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/hibiken/asynq"
+	"github.com/redis/go-redis/v9"
 )
 
 func validDevEnv() map[string]string {
@@ -232,4 +236,119 @@ func TestLoadWorkerConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoadConfigDeployHardening(t *testing.T) {
+	t.Run("falls back from API_PORT to PORT", func(t *testing.T) {
+		env := validDevEnv()
+		env["API_PORT"] = ""
+		env["PORT"] = "10000"
+
+		cfg, err := LoadConfig(mapGetenv(env))
+		if err != nil {
+			t.Fatalf("expected valid config with PORT fallback, got: %v", err)
+		}
+		if cfg.APIPort != "10000" {
+			t.Fatalf("APIPort = %q, want 10000", cfg.APIPort)
+		}
+
+		env["API_PORT"] = "8081"
+		cfg, err = LoadConfig(mapGetenv(env))
+		if err != nil {
+			t.Fatalf("expected API_PORT to override PORT, got: %v", err)
+		}
+		if cfg.APIPort != "8081" {
+			t.Fatalf("APIPort = %q, want 8081", cfg.APIPort)
+		}
+	})
+
+	t.Run("parses and validates COOKIE_SAMESITE", func(t *testing.T) {
+		env := validDevEnv()
+		cfg, err := LoadConfig(mapGetenv(env))
+		if err != nil {
+			t.Fatalf("default COOKIE_SAMESITE failed: %v", err)
+		}
+		if cfg.CookieSameSite != http.SameSiteLaxMode {
+			t.Fatalf("default CookieSameSite = %v, want Lax", cfg.CookieSameSite)
+		}
+
+		env["COOKIE_SAMESITE"] = "LAX"
+		cfg, err = LoadConfig(mapGetenv(env))
+		if err != nil || cfg.CookieSameSite != http.SameSiteLaxMode {
+			t.Fatalf("case-insensitive lax failed: cfg=%+v err=%v", cfg.CookieSameSite, err)
+		}
+
+		env["COOKIE_SAMESITE"] = "None"
+		if _, err := LoadConfig(mapGetenv(env)); err == nil || !strings.Contains(err.Error(), "COOKIE_SECURE") {
+			t.Fatalf("expected COOKIE_SECURE error for COOKIE_SAMESITE=none without secure, got: %v", err)
+		}
+
+		env["COOKIE_SECURE"] = "true"
+		cfg, err = LoadConfig(mapGetenv(env))
+		if err != nil || cfg.CookieSameSite != http.SameSiteNoneMode {
+			t.Fatalf("COOKIE_SAMESITE=None with COOKIE_SECURE=true failed: %v", err)
+		}
+
+		env["COOKIE_SAMESITE"] = "strict"
+		if _, err := LoadConfig(mapGetenv(env)); err == nil || !strings.Contains(err.Error(), "COOKIE_SAMESITE") {
+			t.Fatalf("expected COOKIE_SAMESITE error for invalid value, got: %v", err)
+		}
+	})
+
+	t.Run("enforces worker invariants when EMBED_WORKER=true", func(t *testing.T) {
+		env := validDevEnv()
+		env["EMBED_WORKER"] = "maybe"
+		if _, err := LoadConfig(mapGetenv(env)); err == nil || !strings.Contains(err.Error(), "EMBED_WORKER") {
+			t.Fatalf("expected invalid EMBED_WORKER error, got: %v", err)
+		}
+
+		env["EMBED_WORKER"] = "true"
+		env["S3_BUCKET"] = "qafia-media"
+		cfg, err := LoadConfig(mapGetenv(env))
+		if err != nil {
+			t.Fatalf("expected valid EMBED_WORKER=true config, got: %v", err)
+		}
+		if !cfg.EmbedWorker {
+			t.Fatal("expected EmbedWorker=true")
+		}
+
+		for _, tc := range []struct {
+			key       string
+			val       string
+			wantInErr string
+		}{
+			{key: "S3_BUCKET", val: "", wantInErr: "S3_BUCKET"},
+			{key: "APP_BASE_URL", val: "not-a-url", wantInErr: "APP_BASE_URL"},
+			{key: "MAIL_FROM", val: "", wantInErr: "MAIL_FROM"},
+		} {
+			bad := validDevEnv()
+			bad["EMBED_WORKER"] = "true"
+			bad["S3_BUCKET"] = "qafia-media"
+			bad[tc.key] = tc.val
+			if _, err := LoadConfig(mapGetenv(bad)); err == nil || !strings.Contains(err.Error(), tc.wantInErr) {
+				t.Fatalf("EMBED_WORKER=true %s=%q error = %v, want %q", tc.key, tc.val, err, tc.wantInErr)
+			}
+		}
+	})
+
+	t.Run("parses rediss TLS URLs for go-redis and asynq", func(t *testing.T) {
+		tlsURL := "rediss://default:secret@redis-12345.c1.us-east-1-4.ec2.redns.redis-cloud.com:12345"
+
+		opts, err := redis.ParseURL(tlsURL)
+		if err != nil {
+			t.Fatalf("redis.ParseURL rediss:// failed: %v", err)
+		}
+		if opts.TLSConfig == nil {
+			t.Fatal("expected non-nil TLSConfig from redis.ParseURL")
+		}
+
+		asynqOpt, err := asynq.ParseRedisURI(tlsURL)
+		if err != nil {
+			t.Fatalf("asynq.ParseRedisURI rediss:// failed: %v", err)
+		}
+		connOpt, ok := asynqOpt.(asynq.RedisClientOpt)
+		if !ok || connOpt.TLSConfig == nil {
+			t.Fatalf("expected asynq.RedisClientOpt with TLSConfig for rediss://, got %T (%+v)", asynqOpt, asynqOpt)
+		}
+	})
 }

@@ -1829,3 +1829,27 @@ func (f *fakeGoogleVerifier) VerifyIDToken(_ context.Context, idToken, _ string)
 	}
 	return claims, nil
 }
+
+func TestBuildRefreshCookiesSameSite(t *testing.T) {
+	t.Run("defaults zero SameSite to Lax", func(t *testing.T) {
+		set := auth.BuildRefreshCookie("tok-1", false, 0)
+		if !strings.Contains(set, "HttpOnly") || !strings.Contains(set, "SameSite=Lax") || strings.Contains(set, "Secure") {
+			t.Fatalf("unexpected set cookie: %q", set)
+		}
+		cleared := auth.BuildClearRefreshCookie(false, 0)
+		if !strings.Contains(cleared, "Max-Age=0") || !strings.Contains(cleared, "SameSite=Lax") {
+			t.Fatalf("unexpected clear cookie: %q", cleared)
+		}
+	})
+
+	t.Run("supports SameSite=None with Secure", func(t *testing.T) {
+		set := auth.BuildRefreshCookie("tok-2", true, http.SameSiteNoneMode)
+		if !strings.Contains(set, "HttpOnly") || !strings.Contains(set, "Secure") || !strings.Contains(set, "SameSite=None") {
+			t.Fatalf("unexpected cross-site set cookie: %q", set)
+		}
+		cleared := auth.BuildClearRefreshCookie(true, http.SameSiteNoneMode)
+		if !strings.Contains(cleared, "Max-Age=0") || !strings.Contains(cleared, "Secure") || !strings.Contains(cleared, "SameSite=None") {
+			t.Fatalf("unexpected cross-site clear cookie: %q", cleared)
+		}
+	})
+}

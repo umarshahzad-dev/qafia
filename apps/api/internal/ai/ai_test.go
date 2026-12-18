@@ -185,7 +185,8 @@ func TestAIPipelineIntegration(t *testing.T) {
 	socialSvc.WithEmitter(notifSvc)
 
 	nowMu := sync.Mutex{}
-	currentTime := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	baseDay := time.Now().UTC().Truncate(24 * time.Hour)
+	currentTime := baseDay.Add(12 * time.Hour)
 	clock := func() time.Time {
 		nowMu.Lock()
 		defer nowMu.Unlock()
@@ -682,7 +683,7 @@ func TestAIPipelineIntegration(t *testing.T) {
 		}
 
 		// Advance clock past UTC midnight -> quota resets.
-		setClock(time.Date(2026, 12, 18, 0, 5, 0, 0, time.UTC))
+		setClock(baseDay.Add(24*time.Hour + 5*time.Minute))
 		resetAnalysisRR := doJSONReq(t, router, http.MethodPost, fmt.Sprintf("/api/v1/poems/%s/ai-analysis", extraPoemID), carolToken, nil)
 		if resetAnalysisRR.Code != http.StatusAccepted {
 			t.Fatalf("expected 202 after UTC midnight reset, got %d (%s)", resetAnalysisRR.Code, resetAnalysisRR.Body.String())

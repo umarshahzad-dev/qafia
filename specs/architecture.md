@@ -166,6 +166,8 @@ followBoost = 1.5 (if following author) | 1.0 (otherwise)
 | `APP_BASE_URL` | API / Worker | `http://localhost:5173` (used in verification/reset email links) |
 | `ALLOWED_ORIGINS` | API | Comma-separated CORS allowlist (`http://localhost:5173`) |
 | `COOKIE_SECURE` | API | `false` in local HTTP dev; mandatory `true` in staging/prod |
+| `COOKIE_SAMESITE` | API | `lax` (default) or `none` (cross-site free-tier prod; requires `COOKIE_SECURE=true`) |
+| `EMBED_WORKER` | API | `false` (default); opt-in `true` for single-container free-tier PaaS deploys |
 | `DATABASE_URL` | API / Worker | `postgres://qafia:qafia@postgres:5432/qafia?sslmode=disable` |
 | `REDIS_URL` | API / Worker | `redis://redis:6379/0` |
 | `JWT_ACCESS_SECRET` | API | Min 32-byte random secret (fail-fast on startup if shorter) |
@@ -193,6 +195,7 @@ followBoost = 1.5 (if following author) | 1.0 (otherwise)
 - `make gen` — Run `sqlc generate`, export `openapi.yaml` via `cmd/api --export-openapi`, and run `openapi-typescript` into `packages/api-client`.
 - `make check` — Single combined verification gate: `golangci-lint run`, `govulncheck ./...`, `go test -race ./...` (incl. `testcontainers-go`), `pnpm --filter web biome check`, `pnpm --filter web typecheck`, `pnpm --filter web test`, `pnpm audit --audit-level=high`.
 - `make e2e` — Run Playwright critical user journeys against the local stack.
+- `make backup-drill` — Run `scripts/backup-restore-drill.sh` (`pg_dump -Fc` -> ephemeral `postgres:16-alpine` `pg_restore` + parity verification).
 - `make promote-admin EMAIL=<email>` — Promote an existing verified user to `role = admin`.
 
 ### Backup, Restore & Rollback Operations
