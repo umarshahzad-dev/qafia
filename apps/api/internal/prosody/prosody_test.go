@@ -189,8 +189,8 @@ func TestArabicProsodyAndSearchLatencyUnder5ms(t *testing.T) {
 	}
 	avg := time.Since(start) / iters
 	t.Logf("15k-char Arabic Analyze + NormalizeSearch avg latency: %v", avg)
-	if avg >= 5*time.Millisecond {
-		t.Fatalf("expected avg latency < 5ms for 15k-char Arabic poem, got %v", avg)
+	if avg >= arabicLatencyBudget {
+		t.Fatalf("expected avg latency < %v for 15k-char Arabic poem, got %v", arabicLatencyBudget, avg)
 	}
 }
 
