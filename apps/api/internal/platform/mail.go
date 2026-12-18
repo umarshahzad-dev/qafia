@@ -68,12 +68,15 @@ func (s *SMTPSender) Send(_ context.Context, msg EmailMessage) error {
 	}
 
 	var buf bytes.Buffer
-	buf.WriteString("From: " + sanitizeHeader(s.fromHdr) + "\r\n")
-	buf.WriteString("To: " + sanitizeHeader(msg.To) + "\r\n")
-	buf.WriteString("Subject: " + sanitizeHeader(msg.Subject) + "\r\n")
-	buf.WriteString("MIME-Version: 1.0\r\n")
-	buf.WriteString("Content-Type: " + contentType + "\r\n")
-	buf.WriteString("\r\n")
+	buf.WriteString("From: ")
+	buf.WriteString(sanitizeHeader(s.fromHdr))
+	buf.WriteString("\r\nTo: ")
+	buf.WriteString(sanitizeHeader(msg.To))
+	buf.WriteString("\r\nSubject: ")
+	buf.WriteString(sanitizeHeader(msg.Subject))
+	buf.WriteString("\r\nMIME-Version: 1.0\r\nContent-Type: ")
+	buf.WriteString(contentType)
+	buf.WriteString("\r\n\r\n")
 	buf.WriteString(body)
 
 	if err := smtp.SendMail(s.addr, nil, s.fromAddr, []string{msg.To}, buf.Bytes()); err != nil {

@@ -396,13 +396,24 @@ func TestAIPipelineIntegration(t *testing.T) {
 		}()
 
 		sseLines := make(chan string, 64)
+		sseScanErr := make(chan error, 1)
 		go func() {
+			defer close(sseLines)
 			scanner := bufio.NewScanner(sseResp.Body)
 			for scanner.Scan() {
 				sseLines <- scanner.Text()
 			}
-			close(sseLines)
+			sseScanErr <- scanner.Err()
 		}()
+		t.Cleanup(func() {
+			select {
+			case scanErr := <-sseScanErr:
+				if scanErr != nil && sseCtx.Err() == nil && !errors.Is(scanErr, http.ErrBodyReadAfterClose) {
+					t.Logf("SSE scanner ended: %v", scanErr)
+				}
+			default:
+			}
+		})
 
 		// Wait for `: connected` line so subscription is active.
 		select {
