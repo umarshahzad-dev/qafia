@@ -1,0 +1,17 @@
+[
+  { "lang": "en", "type": "poems", "language": "en", "q": "lantern harbor" },
+  { "lang": "en", "type": "all", "language": "", "q": "clara" },
+  { "lang": "en", "type": "poems", "language": "en", "q": "silver autumn" },
+  { "lang": "ur", "type": "poems", "language": "ur", "q": "چراغ شام" },
+  { "lang": "ur", "type": "all", "language": "ur", "q": "بارش آئینہ" },
+  { "lang": "ur", "type": "poems", "language": "", "q": "ستاروں صحرا" },
+  { "lang": "tr", "type": "poems", "language": "tr", "q": "İstanbul Işık" },
+  { "lang": "tr", "type": "all", "language": "", "q": "İbrahim" },
+  { "lang": "tr", "type": "poems", "language": "tr", "q": "yağmur akşam" },
+  { "lang": "bn", "type": "poems", "language": "bn", "q": "বর্ষা নদী" },
+  { "lang": "bn", "type": "all", "language": "bn", "q": "রহমান" },
+  { "lang": "bn", "type": "poems", "language": "", "q": "কবিতা সন্ধ্যা" },
+  { "lang": "ar", "type": "poems", "language": "ar", "q": "القَصِيدَة المَطَرُ" },
+  { "lang": "ar", "type": "all", "language": "ar", "q": "المصري" },
+  { "lang": "ar", "type": "poems", "language": "", "q": "أَشْرَقَ النُّورُ" }
+]

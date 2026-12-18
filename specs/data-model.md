@@ -78,6 +78,8 @@ CREATE UNIQUE INDEX idx_users_username_unique ON users (username);
 CREATE INDEX idx_users_username_trgm          ON users USING GIN (username gin_trgm_ops);
 CREATE INDEX idx_users_display_name_trgm      ON users USING GIN (lower(display_name) gin_trgm_ops);
 CREATE INDEX idx_users_selected_langs_gin     ON users USING GIN (selected_languages) WHERE status = 'active';
+CREATE INDEX idx_users_active_id              ON users (id) WHERE status = 'active';
+CREATE INDEX idx_users_suspended_id           ON users (id) WHERE status <> 'active';
 
 CREATE TABLE media_assets (
     id           UUID PRIMARY KEY,
@@ -168,6 +170,29 @@ CREATE INDEX idx_poems_published_recent
     ON poems (published_at DESC, id DESC)
     WHERE status = 'published' AND is_hidden = FALSE;
 
+-- Covering partial indexes for 100k+ For You Index-Only Scans (migration 000003)
+CREATE INDEX idx_poems_for_you_hot_cover
+    ON poems (published_at DESC, id DESC)
+    INCLUDE (author_id, language, likes_count, comments_count, reposts_count)
+    WHERE status = 'published' AND is_hidden = FALSE;
+
+CREATE INDEX idx_poems_for_you_lang_cover
+    ON poems (language, published_at DESC, id DESC)
+    INCLUDE (author_id, likes_count, comments_count, reposts_count)
+    WHERE status = 'published' AND is_hidden = FALSE;
+
+CREATE INDEX idx_poems_for_you_eng20_cover
+    ON poems (published_at DESC, id DESC)
+    INCLUDE (author_id, language, likes_count, comments_count, reposts_count)
+    WHERE status = 'published' AND is_hidden = FALSE
+      AND (1 + 2 * likes_count + 3 * comments_count + 4 * reposts_count) >= 20;
+
+CREATE INDEX idx_poems_for_you_eng80_cover
+    ON poems (published_at DESC, id DESC)
+    INCLUDE (author_id, language, likes_count, comments_count, reposts_count)
+    WHERE status = 'published' AND is_hidden = FALSE
+      AND (1 + 2 * likes_count + 3 * comments_count + 4 * reposts_count) >= 80;
+
 CREATE INDEX idx_poems_author_status
     ON poems (author_id, status, published_at DESC, id DESC);
 
@@ -178,6 +203,10 @@ CREATE INDEX idx_poems_search_vector
 
 CREATE INDEX idx_poems_search_text_trgm
     ON poems USING GIN (search_text gin_trgm_ops)
+    WHERE status = 'published' AND is_hidden = FALSE;
+
+CREATE INDEX idx_poems_title_trgm
+    ON poems USING GIN (lower(title) gin_trgm_ops)
     WHERE status = 'published' AND is_hidden = FALSE;
 
 CREATE TABLE hashtags (
@@ -430,35 +459,44 @@ Executed in a single SQL transaction (after password or recent Google re-auth ve
 
 ```sql
 -- Phase 1 ("hot"): Bounded 30-day window for p95 < 100ms at 100k+ poems.
+-- Fast path (`ListForYouHotPoemsFast`) scans 3 exact upper-bound buckets
+-- (<=10h all, 10h..28h eng>=20, 28h..30d eng>=80) with mathematical guarantee for rank_score >= 1.5,
+-- falling back to full 30-day `ListForYouHotPoems` when rows <= limit or tail < 1.5.
+-- Both use float8 arithmetic, covering Index-Only Scans, materialized viewer blocks, and suspended_users partial index.
 -- If Phase 1 returns fewer than $limit rows, service transitions cursor phase to "archive"
 -- and queries published_at < $anchor_ts - INTERVAL '30 days' ORDER BY published_at DESC, id DESC.
-WITH candidate_poems AS (
+WITH viewer_blocks AS MATERIALIZED (
+    SELECT blocked_id AS user_id FROM blocks WHERE $viewer_id IS NOT NULL AND blocker_id = $viewer_id
+    UNION ALL
+    SELECT blocker_id AS user_id FROM blocks WHERE $viewer_id IS NOT NULL AND blocked_id = $viewer_id
+),
+suspended_users AS MATERIALIZED (
+    SELECT id FROM users WHERE status <> 'active'
+),
+candidate_poems AS (
     SELECT
         p.id,
-        p.author_id,
-        p.language,
         p.published_at,
         (
-            CASE
-                WHEN p.language = $primary_lang THEN 2.0
-                WHEN p.language = ANY($selected_langs) THEN 1.3
-                ELSE 0.4
-            END
-            * CASE WHEN f.following_id IS NOT NULL THEN 1.5 ELSE 1.0 END
-            * (1.0 + 2.0 * p.likes_count + 3.0 * p.comments_count + 4.0 * p.reposts_count)
-        ) / POWER(GREATEST(EXTRACT(EPOCH FROM ($anchor_ts - p.published_at)) / 3600.0, 0.0) + 2.0, 1.5) AS rank_score
+            (
+                CASE
+                    WHEN p.language = $primary_lang THEN 2.0::float8
+                    WHEN p.language = ANY($selected_langs) THEN 1.3::float8
+                    ELSE 0.4::float8
+                END
+                * CASE WHEN f.following_id IS NOT NULL THEN 1.5::float8 ELSE 1.0::float8 END
+                * (1.0::float8 + 2.0::float8 * p.likes_count::float8 + 3.0::float8 * p.comments_count::float8 + 4.0::float8 * p.reposts_count::float8)
+            ) / POWER(GREATEST(EXTRACT(EPOCH FROM ($anchor_ts - p.published_at))::float8 / 3600.0::float8, 0.0::float8) + 2.0::float8, 1.5::float8)
+        )::float8 AS rank_score
     FROM poems p
     LEFT JOIN follows f
         ON $viewer_id IS NOT NULL AND f.follower_id = $viewer_id AND f.following_id = p.author_id
     WHERE p.status = 'published'
       AND p.is_hidden = FALSE
-      AND p.published_at <= $anchor_ts
       AND p.published_at >= $anchor_ts - INTERVAL '30 days'
-      AND ($viewer_id IS NULL OR NOT EXISTS (
-          SELECT 1 FROM blocks b
-          WHERE (b.blocker_id = $viewer_id AND b.blocked_id = p.author_id)
-             OR (b.blocker_id = p.author_id AND b.blocked_id = $viewer_id)
-      ))
+      AND (p.published_at - $anchor_ts) <= INTERVAL '0 seconds'
+      AND p.author_id <> ALL(ARRAY(SELECT user_id FROM viewer_blocks))
+      AND p.author_id <> ALL(ARRAY(SELECT id FROM suspended_users))
 )
 SELECT c.id, c.rank_score, c.published_at
 FROM candidate_poems c
@@ -496,25 +534,49 @@ LIMIT $limit + 1;
 ### 8.3 Multilingual Poem Search (FTS + Trigram Fallback)
 
 ```sql
--- $norm_query is normalized via internal/textnorm before binding
-SELECT
-    p.id,
-    ts_rank_cd(p.search_vector, plainto_tsquery('simple', $norm_query)) * 2.0
-      + similarity(p.search_text, $norm_query) AS relevance
-FROM poems p
-WHERE p.status = 'published'
-  AND p.is_hidden = FALSE
-  AND ($lang_filter IS NULL OR p.language = $lang_filter)
-  AND (
-      p.search_vector @@ plainto_tsquery('simple', $norm_query)
-      OR p.search_text % $norm_query
-  )
-  AND ($viewer_id IS NULL OR NOT EXISTS (
-      SELECT 1 FROM blocks b
-      WHERE (b.blocker_id = $viewer_id AND b.blocked_id = p.author_id)
-         OR (b.blocker_id = p.author_id AND b.blocked_id = $viewer_id)
-  ))
-ORDER BY relevance DESC, p.id DESC
+-- $norm_query is normalized via internal/textnorm before binding.
+-- FTS executes first using `idx_poems_search_vector` and inline title/engagement scoring (avoiding TOAST detoasting);
+-- `trgm_fallback` runs via `idx_poems_title_trgm` ONLY when FTS returns 0 matches.
+WITH fts_matches AS MATERIALIZED (
+    SELECT
+        p.id,
+        (
+            1.0::float8
+            + CASE WHEN to_tsvector('simple', p.title) @@ plainto_tsquery('simple', $norm_query) THEN 1.5::float8 ELSE 0.0::float8 END
+            + LN(1.0::float8 + p.likes_count::float8 + 2.0::float8 * p.comments_count::float8 + 2.0::float8 * p.reposts_count::float8) * 0.2::float8
+        )::float8 AS relevance
+    FROM poems p
+    JOIN users u ON u.id = p.author_id
+    WHERE p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND u.status = 'active'
+      AND ($lang_filter IS NULL OR p.language = $lang_filter)
+      AND p.search_vector @@ plainto_tsquery('simple', $norm_query)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE $viewer_id IS NOT NULL AND b.blocker_id = $viewer_id AND b.blocked_id = p.author_id)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE $viewer_id IS NOT NULL AND b.blocker_id = p.author_id AND b.blocked_id = $viewer_id)
+),
+trgm_fallback AS (
+    SELECT p.id, similarity(lower(p.title), $norm_query)::float8 AS relevance
+    FROM poems p
+    JOIN users u ON u.id = p.author_id
+    WHERE NOT EXISTS (SELECT 1 FROM fts_matches)
+      AND p.status = 'published'
+      AND p.is_hidden = FALSE
+      AND u.status = 'active'
+      AND ($lang_filter IS NULL OR p.language = $lang_filter)
+      AND lower(p.title) % $norm_query
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE $viewer_id IS NOT NULL AND b.blocker_id = $viewer_id AND b.blocked_id = p.author_id)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE $viewer_id IS NOT NULL AND b.blocker_id = p.author_id AND b.blocked_id = $viewer_id)
+),
+matched_poems AS (
+    SELECT id, relevance FROM fts_matches
+    UNION ALL
+    SELECT id, relevance FROM trgm_fallback
+)
+SELECT m.id, m.relevance
+FROM matched_poems m
+WHERE ($cursor_score IS NULL OR (m.relevance, m.id) < ($cursor_score, $cursor_id))
+ORDER BY m.relevance DESC, m.id DESC
 LIMIT $limit + 1;
 ```
 

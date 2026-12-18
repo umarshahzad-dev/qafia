@@ -153,6 +153,7 @@ type Querier interface {
 	ListFollowingFeedItems(ctx context.Context, arg ListFollowingFeedItemsParams) ([]ListFollowingFeedItemsRow, error)
 	ListForYouArchivePoems(ctx context.Context, arg ListForYouArchivePoemsParams) ([]ListForYouArchivePoemsRow, error)
 	ListForYouHotPoems(ctx context.Context, arg ListForYouHotPoemsParams) ([]ListForYouHotPoemsRow, error)
+	ListForYouHotPoemsFast(ctx context.Context, arg ListForYouHotPoemsFastParams) ([]ListForYouHotPoemsFastRow, error)
 	ListHashtagsByPoemID(ctx context.Context, poemID uuid.UUID) ([]ListHashtagsByPoemIDRow, error)
 	ListHashtagsByPoemIDs(ctx context.Context, poemIds []uuid.UUID) ([]ListHashtagsByPoemIDsRow, error)
 	ListMyPoemsByUpdated(ctx context.Context, arg ListMyPoemsByUpdatedParams) ([]ListMyPoemsByUpdatedRow, error)
