@@ -1,0 +1,422 @@
+[
+  {
+    "id": "en-01",
+    "language": "en",
+    "title": "Café at Dusk",
+    "content": "Steam rises from a quiet café table as rain taps the windowpane\nLonely shadows gather along the wet cobblestone lane",
+    "hashtags": ["#CaféVerse", "#Dusk"]
+  },
+  {
+    "id": "en-02",
+    "language": "en",
+    "title": "Naïve Horizons",
+    "content": "A naïve heart believes every winter turns to spring\nEven when the frost silences the songbirds on the wing",
+    "hashtags": ["#Naïve"]
+  },
+  {
+    "id": "en-03",
+    "language": "en",
+    "title": "The Painted Façade",
+    "content": "Behind the weathered façade of an old stone abbey\nCandlelight flickers over ink-stained parchment pages",
+    "hashtags": ["#Façade"]
+  },
+  {
+    "id": "en-04",
+    "language": "en",
+    "title": "Résumé of Clouds",
+    "content": "Write no résumé of fleeting storms across the sky\nLet the passing thunder drift uncounted drifting by",
+    "hashtags": ["#Résumé"]
+  },
+  {
+    "id": "en-05",
+    "language": "en",
+    "title": "Étoile of the Pier",
+    "content": "An étoile gleams above the harbor breakwater tonight\nGuiding distant vessels toward the quiet beacon light",
+    "hashtags": ["#Étoile"]
+  },
+  {
+    "id": "en-06",
+    "language": "en",
+    "title": "Midnight Lanterns",
+    "content": "We carried midnight lanterns through the cedar grove\nListening to the night wind weave through branches above",
+    "hashtags": ["#Midnight", "#Imagery"]
+  },
+  {
+    "id": "en-07",
+    "language": "en",
+    "title": "Silver Riverbend",
+    "content": "Along the silver riverbend the willows lean and sigh\nTracing constellations in the mirrored water sky",
+    "hashtags": ["#Riverbend", "#Lyric"]
+  },
+  {
+    "id": "en-08",
+    "language": "en",
+    "title": "Garçon of the Alley",
+    "content": "The young garçon sweeps fallen leaves at break of dawn\nBefore the market awnings wake and shutters are withdrawn",
+    "hashtags": ["#Dawn"]
+  },
+  {
+    "id": "en-09",
+    "language": "en",
+    "title": "Soupçon of Salt",
+    "content": "A soupçon of sea salt lingers on the harbor breeze\nWhile fishing boats return beneath the amber cypress trees",
+    "hashtags": ["#Harbor"]
+  },
+  {
+    "id": "en-10",
+    "language": "en",
+    "title": "Velvet Orchestra",
+    "content": "The velvet orchestra tunes beneath a chandelier of brass\nEchoing through marble halls like whispers in the grass",
+    "hashtags": ["#Imagery"]
+  },
+  {
+    "id": "en-11",
+    "language": "en",
+    "title": "Harbor Dusk",
+    "content": "A quiet harbor sleeps under grey clouds and distant gulls\nNo lanterns burn tonight beside the wooden hulls",
+    "hashtags": ["#Dusk"]
+  },
+  {
+    "id": "en-12",
+    "language": "en",
+    "title": "Broken Compass",
+    "content": "A broken compass spins beside the empty cedar chest\nWhile winter storms roll onward from the cold and rocky west",
+    "hashtags": ["#Winter"]
+  },
+  {
+    "id": "tr-01",
+    "language": "tr",
+    "title": "İstanbul Sabahı",
+    "content": "İstanbul sokaklarında sabah erken başlar\nBoğazın serin rüzgarı taş duvarları okşar",
+    "hashtags": ["#İstanbul", "#ŞİİR"]
+  },
+  {
+    "id": "tr-02",
+    "language": "tr",
+    "title": "Güneş ve Çiçek",
+    "content": "Dağların ardından doğan sıcak güneş\nBahçede açan sarı çiçeklere verir neş",
+    "hashtags": ["#Doğa", "#Şiir"]
+  },
+  {
+    "id": "tr-03",
+    "language": "tr",
+    "title": "Işık Yolcusu",
+    "content": "Karanlık gecede parlayan bir ışık arar yolcu\nUfukta beliren kızıl şafağın sessiz sonu",
+    "hashtags": ["#IŞIK"]
+  },
+  {
+    "id": "tr-04",
+    "language": "tr",
+    "title": "Iğdır Ovası",
+    "content": "IĞDIR ovasında rüzgar eser serin\nAğrı eteklerinde gölgeler düşer derin",
+    "hashtags": ["#Anadolu"]
+  },
+  {
+    "id": "tr-05",
+    "language": "tr",
+    "title": "Özgürlük Türküsü",
+    "content": "Gökyüzünde süzülen kuşlar özgürlük söyler\nYeşil vadilerde yankılanır eski köyler",
+    "hashtags": ["#Özgürlük"]
+  },
+  {
+    "id": "tr-06",
+    "language": "tr",
+    "title": "Yağmur Altında",
+    "content": "Akşam vakti başlayan ince yağmur\nKaldırımlarda biriken hüzünlü çamur",
+    "hashtags": ["#Yağmur"]
+  },
+  {
+    "id": "tr-07",
+    "language": "tr",
+    "title": "Çığlık ve Sessizlik",
+    "content": "Uzak kıyılardan yükselen bir çığlık\nMartı kanatlarında saklı bir ayrılık",
+    "hashtags": ["#Kıyı"]
+  },
+  {
+    "id": "tr-08",
+    "language": "tr",
+    "title": "İnci Mercan",
+    "content": "Derin sularda saklı durur beyaz inci\nDalgaların koynunda uyur gece sevinci",
+    "hashtags": ["#Deniz"]
+  },
+  {
+    "id": "tr-09",
+    "language": "tr",
+    "title": "Karanfil Kokusu",
+    "content": "Eski avluda açan kırmızı karanfil\nRüzgarla taşınır uzaklara usul ve dil",
+    "hashtags": ["#Avlu"]
+  },
+  {
+    "id": "tr-10",
+    "language": "tr",
+    "title": "Mavi Liman",
+    "content": "Fırtına diner ve sakinleşir mavi liman\nYelkenler toplanır akşam olmadan aman",
+    "hashtags": ["#Liman"]
+  },
+  {
+    "id": "tr-11",
+    "language": "tr",
+    "title": "Gece Nöbeti",
+    "content": "Sessiz sokaklarda yürür gece bekçisi\nYıldızlar altında söner lambanın isisi",
+    "hashtags": ["#Gece"]
+  },
+  {
+    "id": "tr-12",
+    "language": "tr",
+    "title": "Eski Köprü",
+    "content": "Taş köprünün altından akar bulanık dere\nZaman iz bırakır eski mermerlere",
+    "hashtags": ["#Zaman"]
+  },
+  {
+    "id": "ur-01",
+    "language": "ur",
+    "title": "دِلِ نـاداں",
+    "content": "دِلِ نـاداں تجھے ہوا کیا ہے\nآسمان کے تلے صدا کیا ہے",
+    "hashtags": ["#غَزَل", "#شاعری"]
+  },
+  {
+    "id": "ur-02",
+    "language": "ur",
+    "title": "آوازِ سحر",
+    "content": "آوازِ سحر گونجتی ہے وادیوں میں\nسُکُونِ قَلْب ملتا ہے بستیوں میں",
+    "hashtags": ["#سحر"]
+  },
+  {
+    "id": "ur-03",
+    "language": "ur",
+    "title": "مُحَبَّت کا سفر",
+    "content": "مُحَبَّت کا سفر طویل سہی مگر پیارا ہے\nچراغِ شوق ہر موڑ پر ہمارا ہے",
+    "hashtags": ["#مُحَبَّت"]
+  },
+  {
+    "id": "ur-04",
+    "language": "ur",
+    "title": "شامِ فراق",
+    "content": "شامِ فراق ڈھلتی نہیں انتظار میں\nخوشبو بکھر گئی ہے گلِ لالہ زار میں",
+    "hashtags": ["#فراق"]
+  },
+  {
+    "id": "ur-05",
+    "language": "ur",
+    "title": "كِتَابِ زِيسْت",
+    "content": "كِتَابِ زِيسْت کے اوراق الٹ کر دیکھو\nہر ایک سطر میں چھپا ہے فسانہ دیکھو",
+    "hashtags": ["#کتاب"]
+  },
+  {
+    "id": "ur-06",
+    "language": "ur",
+    "title": "اُمِّید کی کرن",
+    "content": "اُمِّید کی کرن اندھیرے کو چیرتی ہے\nنئی سحر کی روشنی آنگن میں اترتی ہے",
+    "hashtags": ["#امید"]
+  },
+  {
+    "id": "ur-07",
+    "language": "ur",
+    "title": "بارشِ سنگ",
+    "content": "برستی بارش میں بھیگے ہوئے درخت کھڑے\nپرانے شہر کے سارے دریچے بند پڑے",
+    "hashtags": ["#بارش"]
+  },
+  {
+    "id": "ur-08",
+    "language": "ur",
+    "title": "چاندنی رات",
+    "content": "چاندنی رات میں جھیل کا پانی چمکتا ہے\nخاموش کنارے پر اک سایہ دمکتا ہے",
+    "hashtags": ["#چاندنی"]
+  },
+  {
+    "id": "ur-09",
+    "language": "ur",
+    "title": "خوابوں کا نگر",
+    "content": "خوابوں کا نگر بسایا ہے پلکوں کے سائے میں\nاک گیت گنگنایا ہے صحرا کی ہوا میں",
+    "hashtags": ["#خواب"]
+  },
+  {
+    "id": "ur-10",
+    "language": "ur",
+    "title": "سمندر کنارے",
+    "content": "سمندر کنارے لہروں کا شور گونجتا ہے\nمسافر ریت پر اپنے نشاں کھوجتا ہے",
+    "hashtags": ["#سمندر"]
+  },
+  {
+    "id": "ur-11",
+    "language": "ur",
+    "title": "خاموش گلی",
+    "content": "اس شہر کی گلیوں میں سناٹا چھایا ہے\nہر بام پہ یادوں کا دھندلا سا سایا ہے",
+    "hashtags": ["#یادیں"]
+  },
+  {
+    "id": "ur-12",
+    "language": "ur",
+    "title": "پرانا باغ",
+    "content": "ویران باغ میں خزاں کے پتے بکھرے ہیں\nسوکھے شجر پہ پرندے خاموش بیٹھے ہیں",
+    "hashtags": ["#خزاں"]
+  },
+  {
+    "id": "ar-01",
+    "language": "ar",
+    "title": "قَصِيدَةُ الفَجْرِ",
+    "content": "أَحْمَدُ يَكْتُبُ قَصِيدَةً عَنْ نُورِ الفَجْرِ\nإِكْرَامُ الضَّيْفِ فِي آفَاقِ البَحْرِ",
+    "hashtags": ["#قَصِيدَة", "#فجر"]
+  },
+  {
+    "id": "ar-02",
+    "language": "ar",
+    "title": "لَيْلَةُ القَمَرِ",
+    "content": "فِي لَيْلَةٍ هَادِئَةٍ يَسْطَعُ القَمَرُ\nتَغْفُو الرِّمَالُ وَيَهْمِسُ الشَّجَرُ",
+    "hashtags": ["#قمر"]
+  },
+  {
+    "id": "ar-03",
+    "language": "ar",
+    "title": "شَاعِرَةُ المَدَى",
+    "content": "شَاعِرَةٌ تَرْسُمُ الحُلْمَ مَدَى الأَيَّامِ\nقَرِيبَةٌ مِنْ قَلْبِ مَنْ نَادَى الصَّدَى",
+    "hashtags": ["#شَاعِرَة"]
+  },
+  {
+    "id": "ar-04",
+    "language": "ar",
+    "title": "مَكْتَبَةُ النُّورِ",
+    "content": "فِي مَكْتَبَةٍ قَدِيمَةٍ كِتَابٌ ثَمِينٌ\nيَرْوِي حِكَايَةَ زَمَنٍ حَزِينٍ",
+    "hashtags": ["#مكتبة"]
+  },
+  {
+    "id": "ar-05",
+    "language": "ar",
+    "title": "أَمْوَاجُ الخَلِيجِ",
+    "content": "أَمْوَاجُ الخَلِيجِ تَحْمِلُ أَسْرَارَ السَّفَرِ\nوَتَعْكِسُ أَضْوَاءَ النُّجُومِ فِي السَّحَرِ",
+    "hashtags": ["#بحر"]
+  },
+  {
+    "id": "ar-06",
+    "language": "ar",
+    "title": "إِلَى الأَبَدِ",
+    "content": "إِلَى الأَبَدِ تَبْقَى الكَلِمَاتُ مُضِيئَةً\nتُزْهِرُ فِي الأَرْوَاحِ حَدِيقَةً بَرِيئَةً",
+    "hashtags": ["#كلمات"]
+  },
+  {
+    "id": "ar-07",
+    "language": "ar",
+    "title": "نَسِيمُ الصَّحْرَاءِ",
+    "content": "يَهُبُّ نَسِيمُ الصَّحْرَاءِ عِنْدَ الغُرُوبِ\nفَيَمْلَأُ الدُّرُوبَ بِعِطْرِ القُلُوبِ",
+    "hashtags": ["#صحراء"]
+  },
+  {
+    "id": "ar-08",
+    "language": "ar",
+    "title": "طائر النورس",
+    "content": "يحلق طائر النورس فوق الميناء البعيد\nيردد لحن الحرية في الفضاء الجديد",
+    "hashtags": ["#نورس"]
+  },
+  {
+    "id": "ar-09",
+    "language": "ar",
+    "title": "ٱلْمَدِينَةُ ٱلْعَتِيقَةُ",
+    "content": "فِي ٱلْمَدِينَةِ ٱلْعَتِيقَةِ أَبْوَابٌ مِنَ الخَشَبِ\nتَحْفَظُ أَثَرَ الخُطَى وَعَبَقَ الكُتُبِ",
+    "hashtags": ["#تراث"]
+  },
+  {
+    "id": "ar-10",
+    "language": "ar",
+    "title": "سفينة الأشرعة",
+    "content": "تبحر سفينة الأشرعة نحو المرفأ الهادئ\nتتحدى الرياح تحت الأفق الدافئ",
+    "hashtags": ["#سفينة"]
+  },
+  {
+    "id": "ar-11",
+    "language": "ar",
+    "title": "ظلال الغيمة",
+    "content": "تحت ظلال الغيمة ينتظر المسافرون المطر\nعلى رصيف الميناء عند انقضاء السهر",
+    "hashtags": ["#مطر"]
+  },
+  {
+    "id": "ar-12",
+    "language": "ar",
+    "title": "حنين الوادي",
+    "content": "في الوادي الصامت تتردد أصداء النهر\nبين الصخور العالية وضوء النهار",
+    "hashtags": ["#وادي"]
+  },
+  {
+    "id": "bn-01",
+    "language": "bn",
+    "title": "নীল তারার রাত",
+    "content": "হৃদয়\u200D জুড়ে বয়ে চলে নীরব নদীর ধারা\nনীল আকাশ জুড়ে ফুটে ওঠে অগণিত তারা",
+    "hashtags": ["#হৃদয়", "#আকাশ"]
+  },
+  {
+    "id": "bn-02",
+    "language": "bn",
+    "title": "সবুজ উপত্যকা",
+    "content": "সবুজ পাহাড়ি পথের ধারে ছোট্ট কাঠের বাড়ি\nসকালের রোদে ঝলমল করে কুয়াশার শাড়ি",
+    "hashtags": ["#পাহাড়"]
+  },
+  {
+    "id": "bn-03",
+    "language": "bn",
+    "title": "বর্ষার বিকেল",
+    "content": "বর্ষার মেঘে ম\u200Dয়ূর করে নৃত্য ঘন বনের মাঝে\nরঙিন পেখম মেলে ধরে বিকেলের সাজে",
+    "hashtags": ["#ময়ূর"]
+  },
+  {
+    "id": "bn-04",
+    "language": "bn",
+    "title": "ক্লান্ত পথিক",
+    "content": "দৃঢ়\u200C প্রত্যয় নিয়ে পথ চলে ক্লান্ত পথিক একা\nদিগন্তে সূর্যোদয়ের প্রথম আলো দেখা",
+    "hashtags": ["#প্রত্যয়"]
+  },
+  {
+    "id": "bn-05",
+    "language": "bn",
+    "title": "শিশির ভেজা ঘাস",
+    "content": "ভোরের\u200C আলোয় ডেকে ওঠে বনের ছোট পাখি\nশিশির ভেজা ঘাসের বুকে স্বপ্ন এঁকে রাখি",
+    "hashtags": ["#ভোর"]
+  },
+  {
+    "id": "bn-06",
+    "language": "bn",
+    "title": "উত্তাল সাগর",
+    "content": "ঝড়ের\u200D রাত্রি জুড়ে বাজে উত্তাল সাগর ঢেউ\nনিঝুম তীরে জেগে থাকে না তবু আর কেউ",
+    "hashtags": ["#ঝড়"]
+  },
+  {
+    "id": "bn-07",
+    "language": "bn",
+    "title": "রাখালের বাঁশি",
+    "content": "বটগাছের ছায়া\u200C মাখা শান্ত সবুজ গাঁ\nরাখাল বাঁশি বাজিয়ে চলে নদীর ওপার না",
+    "hashtags": ["#গাঁ"]
+  },
+  {
+    "id": "bn-08",
+    "language": "bn",
+    "title": "সোনালি ধানক্ষেত",
+    "content": "সোনালি ধানক্ষেতে বাতাস খেলে দুপুর বেলায়\nমেঘের ভেলা ভেসে যায় দূরের নীল মেলায়",
+    "hashtags": ["#ধান"]
+  },
+  {
+    "id": "bn-09",
+    "language": "bn",
+    "title": "চাঁদের জোছনা",
+    "content": "চাঁদের আলোয় ভেসে যায় নিস্তব্ধ পুকুর ঘাট\nদূর থেকে ভেসে আসে বাউলের একতারা পাঠ",
+    "hashtags": ["#জোছনা"]
+  },
+  {
+    "id": "bn-10",
+    "language": "bn",
+    "title": "মাটির প্রদীপ",
+    "content": "সন্ধ্যার দাওয়ায় জ্বলে ওঠে মাটির প্রদীপ আলো\nআঁধার কেটে দূর হয়ে যায় মনের সকল কালো",
+    "hashtags": ["#প্রদীপ"]
+  },
+  {
+    "id": "bn-11",
+    "language": "bn",
+    "title": "শহরের সন্ধ্যা",
+    "content": "ব্যস্ত শহরের রাস্তায় জ্বলে নিয়ন বাতির সারি\nফিরে চলে ঘরে মানুষ দিন শেষে ভারী",
+    "hashtags": ["#শহর"]
+  },
+  {
+    "id": "bn-12",
+    "language": "bn",
+    "title": "বালুকা বেলা",
+    "content": "তপ্ত বালুর তীরে থেমে থাকে পুরনো নৌকা\nশূন্য আকাশে উড়ে চলে সাদা বকের ঝাঁকা",
+    "hashtags": ["#নৌকা"]
+  }
+]

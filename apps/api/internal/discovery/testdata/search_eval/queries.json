@@ -1,0 +1,482 @@
+[
+  {
+    "id": "q-en-01",
+    "language": "en",
+    "query": "cafe\u0301 dusk",
+    "langFilter": "en",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["en-01"]
+  },
+  {
+    "id": "q-en-02",
+    "language": "en",
+    "query": "nai\u0308ve",
+    "langFilter": "en",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["en-02"]
+  },
+  {
+    "id": "q-en-03",
+    "language": "en",
+    "query": "re\u0301sume\u0301",
+    "langFilter": "en",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["en-04"]
+  },
+  {
+    "id": "q-en-04",
+    "language": "en",
+    "query": "e\u0301toile pier",
+    "langFilter": "",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["en-05"]
+  },
+  {
+    "id": "q-en-05",
+    "language": "en",
+    "query": "facade abbey",
+    "langFilter": "en",
+    "category": "diacritics",
+    "relevantPoemIds": ["en-03"]
+  },
+  {
+    "id": "q-en-06",
+    "language": "en",
+    "query": "garcon dawn",
+    "langFilter": "en",
+    "category": "diacritics",
+    "relevantPoemIds": ["en-08"]
+  },
+  {
+    "id": "q-en-07",
+    "language": "en",
+    "query": "soupcon salt",
+    "langFilter": "",
+    "category": "diacritics",
+    "relevantPoemIds": ["en-09"]
+  },
+  {
+    "id": "q-en-08",
+    "language": "en",
+    "query": "#cafe\u0301verse",
+    "langFilter": "en",
+    "category": "hashtag",
+    "relevantPoemIds": ["en-01"]
+  },
+  {
+    "id": "q-en-09",
+    "language": "en",
+    "query": "#Imagery",
+    "langFilter": "en",
+    "category": "hashtag",
+    "relevantPoemIds": ["en-06", "en-10"]
+  },
+  {
+    "id": "q-en-10",
+    "language": "en",
+    "query": "silver riverbend",
+    "langFilter": "en",
+    "category": "exact_control",
+    "relevantPoemIds": ["en-07"]
+  },
+  {
+    "id": "q-en-11",
+    "language": "en",
+    "query": "velvet orchestra",
+    "langFilter": "",
+    "category": "exact_control",
+    "relevantPoemIds": ["en-10"]
+  },
+  {
+    "id": "q-en-12",
+    "language": "en",
+    "query": "midnght lantrns",
+    "langFilter": "en",
+    "category": "typo_fallback",
+    "relevantPoemIds": ["en-06"]
+  },
+  {
+    "id": "q-tr-01",
+    "language": "tr",
+    "query": "istanbul siir",
+    "langFilter": "tr",
+    "category": "turkish_case_fold",
+    "relevantPoemIds": ["tr-01"]
+  },
+  {
+    "id": "q-tr-02",
+    "language": "tr",
+    "query": "ISIK YOLCUSU",
+    "langFilter": "tr",
+    "category": "turkish_case_fold",
+    "relevantPoemIds": ["tr-03"]
+  },
+  {
+    "id": "q-tr-03",
+    "language": "tr",
+    "query": "igdir ovasi",
+    "langFilter": "",
+    "category": "turkish_case_fold",
+    "relevantPoemIds": ["tr-04"]
+  },
+  {
+    "id": "q-tr-04",
+    "language": "tr",
+    "query": "INCI MERCAN",
+    "langFilter": "tr",
+    "category": "turkish_case_fold",
+    "relevantPoemIds": ["tr-08"]
+  },
+  {
+    "id": "q-tr-05",
+    "language": "tr",
+    "query": "ciglik ayrilik",
+    "langFilter": "tr",
+    "category": "turkish_case_fold",
+    "relevantPoemIds": ["tr-07"]
+  },
+  {
+    "id": "q-tr-06",
+    "language": "tr",
+    "query": "gunes cicek",
+    "langFilter": "tr",
+    "category": "diacritics",
+    "relevantPoemIds": ["tr-02"]
+  },
+  {
+    "id": "q-tr-07",
+    "language": "tr",
+    "query": "ozgurluk turkusu",
+    "langFilter": "",
+    "category": "diacritics",
+    "relevantPoemIds": ["tr-05"]
+  },
+  {
+    "id": "q-tr-08",
+    "language": "tr",
+    "query": "yagmur aksam",
+    "langFilter": "tr",
+    "category": "diacritics",
+    "relevantPoemIds": ["tr-06"]
+  },
+  {
+    "id": "q-tr-09",
+    "language": "tr",
+    "query": "I\u0307stanbul",
+    "langFilter": "tr",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["tr-01"]
+  },
+  {
+    "id": "q-tr-10",
+    "language": "tr",
+    "query": "#siir",
+    "langFilter": "tr",
+    "category": "hashtag",
+    "relevantPoemIds": ["tr-01", "tr-02"]
+  },
+  {
+    "id": "q-tr-11",
+    "language": "tr",
+    "query": "karanfil kokusu",
+    "langFilter": "tr",
+    "category": "exact_control",
+    "relevantPoemIds": ["tr-09"]
+  },
+  {
+    "id": "q-tr-12",
+    "language": "tr",
+    "query": "mavi limn",
+    "langFilter": "tr",
+    "category": "typo_fallback",
+    "relevantPoemIds": ["tr-10"]
+  },
+  {
+    "id": "q-ur-01",
+    "language": "ur",
+    "query": "دل ناداں",
+    "langFilter": "ur",
+    "category": "diacritics",
+    "relevantPoemIds": ["ur-01"]
+  },
+  {
+    "id": "q-ur-02",
+    "language": "ur",
+    "query": "سکون قلب",
+    "langFilter": "ur",
+    "category": "diacritics",
+    "relevantPoemIds": ["ur-02"]
+  },
+  {
+    "id": "q-ur-03",
+    "language": "ur",
+    "query": "محبت سفر",
+    "langFilter": "",
+    "category": "diacritics",
+    "relevantPoemIds": ["ur-03"]
+  },
+  {
+    "id": "q-ur-04",
+    "language": "ur",
+    "query": "اسمان صدا",
+    "langFilter": "ur",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ur-01"]
+  },
+  {
+    "id": "q-ur-05",
+    "language": "ur",
+    "query": "اواز سحر",
+    "langFilter": "ur",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ur-02"]
+  },
+  {
+    "id": "q-ur-06",
+    "language": "ur",
+    "query": "کتاب زیست",
+    "langFilter": "ur",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ur-05"]
+  },
+  {
+    "id": "q-ur-07",
+    "language": "ur",
+    "query": "امید کرن",
+    "langFilter": "",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ur-06"]
+  },
+  {
+    "id": "q-ur-08",
+    "language": "ur",
+    "query": "ا\u0653سمان تلے",
+    "langFilter": "ur",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["ur-01"]
+  },
+  {
+    "id": "q-ur-09",
+    "language": "ur",
+    "query": "#غزل",
+    "langFilter": "ur",
+    "category": "hashtag",
+    "relevantPoemIds": ["ur-01"]
+  },
+  {
+    "id": "q-ur-10",
+    "language": "ur",
+    "query": "#محبت",
+    "langFilter": "ur",
+    "category": "hashtag",
+    "relevantPoemIds": ["ur-03"]
+  },
+  {
+    "id": "q-ur-11",
+    "language": "ur",
+    "query": "چاندنی رات",
+    "langFilter": "ur",
+    "category": "exact_control",
+    "relevantPoemIds": ["ur-08"]
+  },
+  {
+    "id": "q-ur-12",
+    "language": "ur",
+    "query": "سمند کنار",
+    "langFilter": "ur",
+    "category": "typo_fallback",
+    "relevantPoemIds": ["ur-10"]
+  },
+  {
+    "id": "q-ar-01",
+    "language": "ar",
+    "query": "ليلة القمر",
+    "langFilter": "ar",
+    "category": "diacritics",
+    "relevantPoemIds": ["ar-02"]
+  },
+  {
+    "id": "q-ar-02",
+    "language": "ar",
+    "query": "نسيم الصحراء",
+    "langFilter": "ar",
+    "category": "diacritics",
+    "relevantPoemIds": ["ar-07"]
+  },
+  {
+    "id": "q-ar-03",
+    "language": "ar",
+    "query": "شاعره المدى",
+    "langFilter": "",
+    "category": "diacritics",
+    "relevantPoemIds": ["ar-03"]
+  },
+  {
+    "id": "q-ar-04",
+    "language": "ar",
+    "query": "احمد اكرام افاق",
+    "langFilter": "ar",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ar-01"]
+  },
+  {
+    "id": "q-ar-05",
+    "language": "ar",
+    "query": "شاعره قريبه مدي",
+    "langFilter": "ar",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ar-03"]
+  },
+  {
+    "id": "q-ar-06",
+    "language": "ar",
+    "query": "مکتبه کتاب",
+    "langFilter": "ar",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ar-04"]
+  },
+  {
+    "id": "q-ar-07",
+    "language": "ar",
+    "query": "امواج اسرار",
+    "langFilter": "",
+    "category": "arabic_urdu_fold",
+    "relevantPoemIds": ["ar-05"]
+  },
+  {
+    "id": "q-ar-08",
+    "language": "ar",
+    "query": "ا\u0654حمد قصيده",
+    "langFilter": "ar",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["ar-01"]
+  },
+  {
+    "id": "q-ar-09",
+    "language": "ar",
+    "query": "#قصيده",
+    "langFilter": "ar",
+    "category": "hashtag",
+    "relevantPoemIds": ["ar-01"]
+  },
+  {
+    "id": "q-ar-10",
+    "language": "ar",
+    "query": "#شاعره",
+    "langFilter": "ar",
+    "category": "hashtag",
+    "relevantPoemIds": ["ar-03"]
+  },
+  {
+    "id": "q-ar-11",
+    "language": "ar",
+    "query": "طائر النورس",
+    "langFilter": "ar",
+    "category": "exact_control",
+    "relevantPoemIds": ["ar-08"]
+  },
+  {
+    "id": "q-ar-12",
+    "language": "ar",
+    "query": "سفين الاشرع",
+    "langFilter": "ar",
+    "category": "typo_fallback",
+    "relevantPoemIds": ["ar-10"]
+  },
+  {
+    "id": "q-bn-01",
+    "language": "bn",
+    "query": "হৃদয আকাশ",
+    "langFilter": "bn",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-01"]
+  },
+  {
+    "id": "q-bn-02",
+    "language": "bn",
+    "query": "পাহারি বারি",
+    "langFilter": "bn",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-02"]
+  },
+  {
+    "id": "q-bn-03",
+    "language": "bn",
+    "query": "মযূর নৃত্য",
+    "langFilter": "",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-03"]
+  },
+  {
+    "id": "q-bn-04",
+    "language": "bn",
+    "query": "দৃঢ প্রত্যয",
+    "langFilter": "bn",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-04"]
+  },
+  {
+    "id": "q-bn-05",
+    "language": "bn",
+    "query": "ভোরের আলোয",
+    "langFilter": "bn",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-05"]
+  },
+  {
+    "id": "q-bn-06",
+    "language": "bn",
+    "query": "ঝরের রাত্রি",
+    "langFilter": "bn",
+    "category": "bengali_nukta_zwj",
+    "relevantPoemIds": ["bn-06"]
+  },
+  {
+    "id": "q-bn-07",
+    "language": "bn",
+    "query": "ছায\u09BCা গাঁ",
+    "langFilter": "bn",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["bn-07"]
+  },
+  {
+    "id": "q-bn-08",
+    "language": "bn",
+    "query": "পাহাড\u09BCি শারি",
+    "langFilter": "",
+    "category": "unicode_nfc",
+    "relevantPoemIds": ["bn-02"]
+  },
+  {
+    "id": "q-bn-09",
+    "language": "bn",
+    "query": "#হৃদয",
+    "langFilter": "bn",
+    "category": "hashtag",
+    "relevantPoemIds": ["bn-01"]
+  },
+  {
+    "id": "q-bn-10",
+    "language": "bn",
+    "query": "#পাহার",
+    "langFilter": "bn",
+    "category": "hashtag",
+    "relevantPoemIds": ["bn-02"]
+  },
+  {
+    "id": "q-bn-11",
+    "language": "bn",
+    "query": "সোনালি ধানক্ষেত",
+    "langFilter": "bn",
+    "category": "exact_control",
+    "relevantPoemIds": ["bn-08"]
+  },
+  {
+    "id": "q-bn-12",
+    "language": "bn",
+    "query": "মাটির প্রদপ",
+    "langFilter": "bn",
+    "category": "typo_fallback",
+    "relevantPoemIds": ["bn-10"]
+  }
+]
