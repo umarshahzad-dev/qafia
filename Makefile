@@ -18,7 +18,7 @@ check:
 	pnpm audit --audit-level=high
 
 e2e:
-	@echo "[make e2e] Stub: Playwright E2E suite will be implemented in M2."
+	pnpm --filter web test:e2e
 
 promote-admin:
 	@test -n "$(EMAIL)" || (echo "Usage: make promote-admin EMAIL=user@example.com" && exit 1)
