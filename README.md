@@ -1,6 +1,6 @@
 # Qafia
 
-**A multilingual, RTL-native literary social platform for writing, analyzing, and discovering poetry across English, Urdu, Turkish, Bengali, and Arabic**
+**A multilingual, RTL-native literary social platform for writing, analyzing, and discovering poetry across English, Urdu, Turkish, Bengali, and Arabic.**
 
 Built as a contract-first modular monolith in Go (`chi`, `huma/v2`, `pgx/v5`, `sqlc`, `asynq`) with a React 19 + TypeScript + Tailwind CSS v4 frontend, Qafia combines instant deterministic prosody analysis and diacritic-aware multilingual search with real-time SSE notifications, async Gemini literary analysis, and role-gated moderation.
 
